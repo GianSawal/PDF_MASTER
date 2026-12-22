@@ -1,0 +1,210 @@
+# Office PDF Toolkit
+
+Browser-based PDF tools for office staff: Merge, Split and Organize pages (Phase 1), Add signature and Add stamp (Phase 2),
+and Add watermark, Page numbers, Images to PDF and PDF to images (Phase 3).
+Everything runs in the browser: files, thumbnails and file names stay on the device, and there's no server or account.
+
+## Run it
+
+Requires Node.js 24 (tested with 24.16) and npm.
+
+```sh
+cd frontend
+npm install        # also copies pdf.js fonts and decoders into public/pdfjs
+npm run dev        # http://localhost:5173
+```
+
+Production build:
+
+```sh
+npm run build      # static files in frontend/dist (about 9 MB)
+npm run preview    # serves dist at http://localhost:4173 to try it
+```
+
+`dist/` can be hosted on any static web server. Configure the server to return `index.html` for unknown paths,
+so that direct links like `/merge` work. The app makes no network requests apart from loading its own files.
+
+## Tools
+
+| Tool | URL | What it does |
+| --- | --- | --- |
+| Merge PDFs | `/merge` | Combines 2 or more PDFs in the order shown. Reorder by dragging, with the keyboard, or with the arrow buttons. |
+| Split PDF | `/split` | Splits by page ranges (one file per range), splits every N pages, or extracts chosen pages into one file. Several outputs are downloaded as a ZIP. |
+| Organize pages | `/organize` | Reorders, rotates, deletes and duplicates pages, with multi-select and undo/redo. |
+| Add signature | `/sign` | Draws, types or uploads a signature and places it on one or more pages. Saves as `<file>_signature-added.pdf`. |
+| Add stamp | `/stamp` | Stamps RECEIVED, APPROVED, FOR REVIEW, DRAFT or custom text, optionally with the date and time. Saves as `<file>_stamped.pdf`. |
+| Add watermark | `/watermark` | Marks pages CONFIDENTIAL, DRAFT or COPY, or with custom text or an uploaded logo. Saves as `<file>_watermarked.pdf`. |
+| Page numbers | `/page-numbers` | Adds page numbers, headers and footers. Saves as `<file>_numbered.pdf`. |
+| Images to PDF | `/images-to-pdf` | Turns PNG or JPG images into a PDF, one image per page. |
+| PDF to images | `/pdf-to-images` | Saves pages as PNG or JPG. Several images are downloaded as a ZIP. |
+
+Page ranges use page numbers starting at 1, such as `1-3, 5, 8-10`.
+
+- **Reversed ranges** like `5-3` are rejected with a suggested correction.
+- **Out-of-range pages** are rejected, and the message says how many pages the PDF has.
+- **Split by ranges:** ranges may overlap. An overlapping page appears in each file that includes it.
+- **Extract pages:** a page listed twice is included once, and pages keep the order you typed.
+
+### Add signature and Add stamp
+
+- **A visual mark, not a digital signature.** The tool draws an image or text on the page. It doesn't add a
+  certificate-based signature, and the page says so.
+- **Placing marks:** use the mouse, touch or keyboard. Arrow keys nudge a mark, Shift+arrow nudges it further, and
+  Delete removes it. Resizing keeps the aspect ratio. Marks can go on several pages, with undo/redo. Marks stay inside the
+  visible page area, including on rotated pages and pages with a crop area.
+- **Pages stay vector.** Marks are drawn onto the original pages, so text stays selectable and nothing is re-rendered.
+  Typed text uses embedded, subset fonts.
+- **Signature, Draw:** a pen colour, undo stroke and clear.
+- **Signature, Type:** up to 60 characters in Dancing Script, Great Vibes or Caveat. If the chosen font can't show a
+  character, the tool names it and won't place the signature.
+- **Signature, Upload:** PNG or JPG only, checked by file content. The limits are 10 MB and 40 megapixels. JPG has no
+  transparent background, so a white background shows on the page.
+- **Signature, storage:** signature images stay in memory only. They're cleared when you leave the tool and never saved
+  in the browser.
+- **Stamp options:** up to 40 characters of custom text, 4 colours, 3 sizes and 20–100% opacity. Stamps go on the current page,
+  all pages or page ranges (same range syntax as Split).
+- **Stamp date and time:** formatted like `15 Dec 2026, 3:45 PM PHT (UTC+8)`, always in the office time zone
+  (Asia/Manila), whatever the computer's time zone. The time is captured when the stamp is placed, so the saved file
+  matches the preview. The date and time are on by default for RECEIVED and off for the others.
+
+### Add watermark and Page numbers
+
+- **Drawn on top of the original pages.** Text stays selectable, and form fields and bookmarks are kept. Existing headers and
+  footers aren't moved or removed, so check the preview for overlaps.
+- **A watermark is a label, not protection.** PDF editing software can remove it.
+- **Watermark options:** up to 60 characters of text in 5 colours, or a PNG/JPG logo (same limits as signature uploads).
+  Opacity, size, angle and 9 positions. The size is worked out per page, so files with mixed page sizes work.
+- **Logos:** no DOLE logo is bundled. Users upload an approved logo each time.
+- **Page number codes:** `{n}` is the page's number and `{total}` is the number of pages in the whole file, including pages that
+  get no number. If a range skips pages, the count still includes them: for `2-3, 6` starting at 1, page 6 shows 5.
+- **Header and footer options:** six positions, up to 100 characters each, 8–16 pt, in Inter or Tinos (Times style). Text that is wider than
+  the page is made smaller. The tool warns when texts run into each other.
+
+### Images to PDF
+
+- **Inputs:** PNG or JPG, checked by file content, up to 10 MB and 40 megapixels each.
+- **Pages:** A4, Letter, or fitted to the image. Images keep their proportions. "Fit to image" pages have the image's shape and
+  A4's long side.
+- **Quality:** PNGs stay lossless, and transparency becomes white. JPGs are saved again at high quality. Images longer than
+  4,000 pixels are scaled down (about 340 DPI on A4).
+- **Privacy:** photo orientation is applied, and metadata such as location is removed.
+
+### PDF to images
+
+- **Options:** PNG or JPG at 96, 150 or 300 DPI. Pages above 16 megapixels are saved at a lower resolution, and the tool says so first.
+- **Estimates:** the download size is a rough range, because scans take far more space than text.
+- **Limit:** the export stops with a message if the images pass 1 GB in total.
+- **Keep the tab visible** during long exports. Browsers pause page drawing in background tabs.
+- **No DPI label in the files:** the pixel size is right, but Word may first insert the image larger than the original page.
+
+## Supported inputs
+
+- **Unencrypted PDF files up to 200 MB each.** This includes scanned (image-only) PDFs, mixed page sizes and orientations,
+  rotated pages, and pages with a crop area. All of these are preserved, because pages are copied as they are, not re-rendered.
+- **Refused with a message beside the file:**
+  - password-protected or otherwise encrypted PDFs, including ones that open without a password but restrict editing
+  - damaged or truncated PDFs
+  - files that aren't PDFs
+  - PDFs with no pages
+- **Not carried into the new file.** The app warns before export when a file contains these:
+  - **Digital signatures:** the new file isn't signed. Adding a signature, stamp, watermark or page numbers to a digitally signed PDF
+    also breaks that signature. The signature field is kept, but it no longer verifies.
+  - **Form fields:** Merge, Split and Organize keep the current values visible, but the fields may no longer be fillable.
+    Tools that draw on the original file (signature, stamp, watermark, page numbers) keep them fillable.
+  - **Bookmarks:** not kept by Merge, Split and Organize.
+- **Also not carried over, with no warning:** document-level items such as attachments, document metadata and
+  internal links between pages may be dropped or stop working. XFA forms haven't been tested.
+
+## Tested limits
+
+The table below shows timings from `npm run perf` on Windows 11, using Playwright's builds of Chromium 160, Firefox 162 and WebKit 27.2.
+The test files are a 500-page text PDF (0.5 MB) and a 40-page scan (95 MB).
+
+| Job | Chromium | Firefox | WebKit |
+| --- | --- | --- | --- |
+| Open 500 pages in Organize | 1.2 s | 1.1 s | 1.4 s |
+| Rotate all 500 pages and save | 0.6 s | 0.7 s | 1.1 s |
+| Split into 500 single-page files (ZIP) | 5.0 s | 6.7 s | 9.8 s |
+| Open the scan and the 500-page PDF in Merge | 1.2 s | 1.3 s | 1.4 s |
+| Merge those 540 pages (95 MB output) | 2.3 s | 1.3 s | 1.7 s |
+| Add page numbers to 500 pages | 1.5 s | 1.8 s | 2.5 s |
+| Add a watermark to 500 pages | 1.0 s | 1.3 s | 1.7 s |
+| Save the 40-page scan as PNG, 150 DPI (about 120 MB) | 6.5 s | 5.2 s | 23.0 s |
+| Open 20 scanned images (2480 × 3508, 6.6 MB each) | 7.6 s | 9.2 s | 11.4 s |
+| Save those 20 images as a PDF (147 MB) | 2.8 s | 1.2 s | 1.4 s |
+
+Chromium's JavaScript memory use was about 550 MB after the merge. Phone layouts were tested with emulated screen sizes, not real phones.
+Low-memory devices weren't measured, so expect lower limits there.
+
+## Tests
+
+```sh
+cd frontend
+npx playwright install chromium firefox webkit   # once
+npm test           # unit tests (Vitest)
+npm run e2e        # browser tests on Chromium, Firefox and WebKit; starts or reuses the dev server
+npm run perf       # large-file timings; results in test-results/perf-*.json
+npm run fixtures   # writes the synthetic test PDFs to fixtures/ (the e2e tests do this automatically)
+npm run lint
+```
+
+To test a production build, run `npm run build && npm run preview` in one terminal, then run `BASE_URL=http://localhost:4173 npm run e2e` in another.
+Tests that import app source modules, or use the dev-only placement page, are skipped against a production build.
+
+Tools that aren't released yet are routed at `/__dev/<slug>` on the dev server. To test them in a production build,
+run `npm run build:preview-tools`, then add `PREVIEW_TOOLS=1` to the command above.
+
+The browser tests:
+- reopen every output with pdf.js (an independent parser) and check page order, size, rotation, crop area and text
+- check that no request could carry document data off the device
+- run an axe accessibility scan (WCAG 2.1 A/AA) on every screen
+- check keyboard reordering, phone-sized screens and reduced motion
+- for signatures, stamps, watermarks and page numbers, check that each mark in the exported file sits where the preview showed it, the right way up,
+  on pages rotated 0/90/180/270° with and without a crop offset
+- test drawing with a finger only in Chromium, because Playwright sends multi-point touch only through Chromium's CDP.
+  Placing marks by tapping is tested in all three browsers.
+
+All test PDFs are synthetic and generated by `scripts/make-fixtures.mjs`. They include a properly AES-256-encrypted file.
+
+**Known test quirks (Windows):**
+- **Rare unit-test failure:** occasionally every unit test file fails at once with "failed to find the current suite". Run the tests again.
+- **Single-file runs:** running one test file by path (`npx vitest run src/lib/ranges.test.ts`) fails when the terminal opens the project
+  as `d:\` instead of `D:\`. Run the full `npm test`, or open the terminal at `D:\`.
+- **WebKit and links:** WebKit (Safari) doesn't move keyboard focus to links with Tab, so the skip-link check runs only in Chromium and Firefox.
+
+## Project layout
+
+```
+frontend/
+  src/tools/        one folder per tool, and the tool registry
+  src/components/   file picker, page thumbnails, viewer, export panel, error display, placement editor
+  src/lib/          PDF loading, export, page ranges, page model, undo/redo, file naming, ZIP,
+                    placement geometry, mark export, image conversion,
+                    signature, stamp, watermark and header/footer helpers
+  e2e/              Playwright tests        scripts/  fixtures, pdf.js asset copy, perf runner
+```
+
+## Dependencies
+
+All versions are pinned exactly in `frontend/package-lock.json`.
+
+| Package | Version | License | Used for |
+| --- | --- | --- | --- |
+| pdfjs-dist | 6.5.438 | Apache-2.0 | Rendering and thumbnails (worker and data bundled locally) |
+| pdf-lib | 1.17.1 | MIT | Copying, rotating and saving pages; drawing signatures, stamps, watermarks and page numbers |
+| @pdf-lib/fontkit | 1.1.1 | MIT | Embedding and subsetting fonts for all added text |
+| @expo-google-fonts/dancing-script, great-vibes, caveat | 0.4.2 / 0.4.1 / 0.4.2 | MIT (package), OFL-1.1 (fonts) | Typed-signature fonts |
+| @expo-google-fonts/inter | 0.4.3 | MIT (package), OFL-1.1 (font) | Stamp, watermark and page number font |
+| @expo-google-fonts/tinos | 0.4.2 | MIT (package), OFL-1.1 (font) | Times-style font for page numbers, headers and footers |
+| @dnd-kit/core, sortable, utilities | 6.3.1 / 10.0.0 / 3.2.2 | MIT | Drag and keyboard reordering |
+| fflate | 0.8.4 | MIT | ZIP output |
+| react, react-dom | 19.3.1 | MIT | UI |
+| react-router | 8.5.4 | MIT | Tool URLs |
+| framer-motion | 15.0.2 | MIT | Page transitions (respects reduced motion) |
+| @fontsource-variable/inter | 5.3.2 | OFL-1.1 | Bundled Inter font |
+| tailwindcss, @tailwindcss/vite | 4.3.5 | MIT | Styling |
+| vitest, @playwright/test | 5.1.2 / 1.66.0 | MIT / Apache-2.0 | Tests (dev only) |
+| @axe-core/playwright | 4.14.1 | MPL-2.0 | Accessibility scan (dev only) |
+
+pdf-lib has had no release since 2021. It covers everything Phase 1 needs. Review it again before Phase 4 (forms),
+where its form-handling limits matter.
