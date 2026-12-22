@@ -75,21 +75,25 @@ export const changePassword = async (kind: 'protect' | 'unlock', file: File, pas
   (await atOnce('passwords/', { kind, password }, file, kind === 'protect' ? 'Adding the password…' : 'Removing the password…', signal, progress)).data
 
 export type Align = 'left' | 'centre' | 'right'
-/** `box`: x0, y0, x1, y1 in PDF units. `align`: the service's guess. */
-export type TextLine = { id: number; text: string; box: [number, number, number, number]; align: Align }
+export type TextStyle = { size: number; family: 'arial' | 'times' | 'calibri' | 'courier'; bold: boolean; /** Like #1f2937 */ color: string }
+/** `box`: x0, y0, x1, y1 in PDF units. `align`: the service's guess. `style`: for new text near it. */
+export type TextLine = { id: number; text: string; box: [number, number, number, number]; align: Align; style: TextStyle }
 /** `left_out`: the page has text that can't be changed. */
 export type TextPage = { lines: TextLine[]; left_out: boolean }
 export type TextChange = { page: number; line: number; was: string; text: string; align: Align; /** Smaller letters if it is too long. */ fit: boolean }
-/** `font`: a similar font was used. `over`: this many times longer than its space. `size`: percent, when made smaller. */
-export type TextNote = { page: number; line: number; font: string | null; over?: number | null; size?: number }
+/** `x`, `y`: where the text starts, on its baseline, in PDF units. */
+export type NewText = TextStyle & { id: string; page: number; x: number; y: number; text: string }
+export type TextWork = { changes: TextChange[]; added: NewText[] }
+/** For a change (`page`, `line`) or new text (`id`). `width`: of new text, in PDF units. `font`: a similar font was used. `over`: this many times longer than its space. `size`: percent, when made smaller. */
+export type TextNote = { page?: number; line?: number; id?: string; width?: number; font: string | null; over?: number | null; size?: number }
 
 export async function readText(file: File, signal: AbortSignal): Promise<TextPage[]> {
   const { data } = await atOnce('text/', {}, file, '', signal, () => {})
   return JSON.parse(await data.text()).pages
 }
 
-export async function changeText(file: File, changes: TextChange[], signal: AbortSignal): Promise<{ data: Blob; notes: TextNote[] }> {
-  const { data, notes } = await atOnce('text/', { changes: JSON.stringify(changes) }, file, '', signal, () => {})
+export async function changeText(file: File, work: TextWork, signal: AbortSignal): Promise<{ data: Blob; notes: TextNote[] }> {
+  const { data, notes } = await atOnce('text/', Object.fromEntries(Object.entries(work).filter(([, list]) => list.length).map(([name, list]) => [name, JSON.stringify(list)])), file, '', signal, () => {})
   return { data, notes: JSON.parse(notes ?? '[]') }
 }
 

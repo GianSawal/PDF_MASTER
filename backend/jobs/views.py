@@ -72,17 +72,17 @@ class Passwords(AtOnce):
 
 
 class Text(AtOnce):
-    """Lists a PDF's lines of text, or with `changes`, answers with the changed PDF and notes about each change."""
+    """Lists a PDF's lines of text, or with `changes` or `added`, answers with the new PDF and notes about each change."""
 
     throttle_scope = 'text'
 
     def post(self, request):
-        data = TextWork(data=self.fields('file', 'changes'))
+        data = TextWork(data=self.fields('file', 'changes', 'added'))
         data.is_valid(raise_exception=True)
         data = data.validated_data
-        if 'changes' not in data:
+        if 'changes' not in data and 'added' not in data:
             return self.answer('read-text', data['file'], '', 'application/json')
-        return self.answer('change-text', data['file'], json.dumps(data['changes']))
+        return self.answer('edit-text', data['file'], json.dumps({name: data.get(name, []) for name in ('changes', 'added')}))
 
 
 class Jobs(Upload):

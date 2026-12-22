@@ -62,7 +62,7 @@ If MySQL is off, it keeps trying, and the other tools work meanwhile. If port 83
 | `GET /api/v1/jobs/<id>/` | State, sizes, and progress in percent for text recognition |
 | `GET /api/v1/jobs/<id>/download/` | The result |
 | `POST /api/v1/passwords/` | Adds or removes a password and answers with the PDF: `file`, `password` and `kind=protect` or `kind=unlock`. Needs an `X-Toolkit` header. Makes no job and works without MySQL or the worker |
-| `POST /api/v1/text/` | With `file`: the lines of text on each page, as JSON. With `changes` too: the changed PDF, and notes about each change in the `X-Notes` header. Needs an `X-Toolkit` header. Makes no job and works without MySQL or the worker |
+| `POST /api/v1/text/` | With `file`: the lines of text on each page, as JSON. With `changes` (to lines) or `added` (new text) too: the new PDF, and notes about each in the `X-Notes` header. Needs an `X-Toolkit` header. Makes no job and works without MySQL or the worker |
 | `DELETE /api/v1/jobs/<id>/` | Cancels the job, or deletes its files if it has ended |
 
 Errors look like `{"error": {"code": "too_large", "message": "..."}}`.

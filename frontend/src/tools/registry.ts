@@ -59,8 +59,8 @@ export const TOOLS: Tool[] = [
   {
     slug: 'edit-text',
     name: 'Edit text',
-    description: 'Correct, reword or delete text that is already in a PDF.',
-    keywords: 'change fix typo replace words type rewrite name date amount',
+    description: 'Correct or delete text in a PDF, or add new text.',
+    keywords: 'change fix typo reword replace insert write words type rewrite name date amount',
     group: 'Edit & Sign',
     released: true,
     icon: 'M4 5h10M9 5v14M6 19h6M18 9v10M16 9h4M16 19h4',

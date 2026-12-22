@@ -57,7 +57,7 @@ The app makes no network requests apart from loading its own files and, for thos
 | Office to PDF | `/office-to-pdf` | Turns a Word, Excel or PowerPoint file into a PDF. Saves as `<file>.pdf`. |
 | Compress PDF | `/compress` | Makes a PDF smaller. Saves as `<file>_compressed.pdf`. |
 | Protect PDF | `/protect` | Adds a password that's needed to open the PDF. Saves as `<file>_protected.pdf`. |
-| Edit text | `/edit-text` | Corrects, rewords or deletes lines of text already in a PDF. Saves as `<file>_edited.pdf`. |
+| Edit text | `/edit-text` | Corrects or deletes lines of text already in a PDF, or adds new text. Saves as `<file>_edited.pdf`. |
 | Unlock PDF | `/unlock` | Removes the password from a PDF you can open. Saves as `<file>_unlocked.pdf`. |
 
 Page ranges use page numbers starting at 1, such as `1-3, 5, 8-10`.
@@ -180,12 +180,14 @@ Page ranges use page numbers starting at 1, such as `1-3, 5, 8-10`.
 ### Edit text
 
 - **How it works:** click a line, type, and the page shows the result. The preview is the file you'll download. Undo, redo, or put single lines back.
+- **New text:** choose Add new text, then click a spot. It starts with the font, size and colour of the nearest line; choose Arial, Times New Roman, Calibri or Courier New,
+  4–200 pt, bold, and any colour. Drag it, or move it with the arrow keys. One line at a time, on any page, including scans.
 - **One line at a time.** Text doesn't flow: a longer line doesn't push others down. If a line is too long for its space, the tool says so and can make its
   letters smaller, down to half size. Words in another font, such as one bold word, are a line of their own.
 - **Fonts:** the original font is used if it's installed on this computer and has the letters. Otherwise a similar one is used, and the tool says so. In a
   justified paragraph, a changed line gets normal word spaces, so its right edge may not line up.
 - **Can't be edited:** scans (their pages are pictures), the contents of form fields (use Fill forms), and text in some reusable blocks, such as certain letterheads or
-  watermarks. New text can't be added to an empty spot yet.
+  watermarks.
 - **Checked before saving:** if any other text on a changed page would move or change, the tool refuses.
 - **Not a redaction tool.** The old words are removed from the page, but bookmarks, comments, attachments or the document's title can still contain them.
 - **Digital signatures** no longer verify after an edit.

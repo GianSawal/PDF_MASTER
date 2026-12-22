@@ -1,4 +1,4 @@
-"""Finds the lines of text in a PDF and changes them. Runs inside processors.py, which gets the changes through a pipe.
+"""Finds the lines of text in a PDF, changes them and adds new ones. Runs inside processors.py, which gets the changes through a pipe.
 
 PDFium only reads here. Letting it write a page back mixed up fonts with the same name and damaged text nobody had changed.
 Instead, the piece that shows the old words is replaced in the page's own instructions, and all others stay as they are.
@@ -25,6 +25,8 @@ ALIASES = {
     'Times-Roman': 'TimesNewRomanPSMT', 'Times-Bold': 'TimesNewRomanPS-BoldMT', 'Times-Italic': 'TimesNewRomanPS-ItalicMT', 'Times-BoldItalic': 'TimesNewRomanPS-BoldItalicMT',
     'Courier': 'CourierNewPSMT', 'Courier-Bold': 'CourierNewPS-BoldMT', 'Courier-Oblique': 'CourierNewPS-ItalicMT', 'Courier-BoldOblique': 'CourierNewPS-BoldItalicMT',
 }  # fmt: skip
+
+FAMILIES = {'arial': ('ArialMT', 'Arial-BoldMT'), 'times': ('TimesNewRomanPSMT', 'TimesNewRomanPS-BoldMT'), 'calibri': ('Calibri', 'Calibri-Bold'), 'courier': ('CourierNewPSMT', 'CourierNewPS-BoldMT')}
 
 
 class Unsafe(Exception):
@@ -177,6 +179,12 @@ class Page:
         centre = sum(near(middle(x), middle(line)) for x in others) + (near(middle(line), (a + b) / 2) and line.left - a > 0.15 * (b - a))
         return 'left' if left >= max(right, centre) else 'right' if right >= centre else 'centre'
 
+    def style(self, line):
+        """New text nearby starts out looking like this line."""
+        name = line.first.font.lower()
+        family = 'calibri' if 'calibri' in name or 'carlito' in name else kind_of(line.first.font, line.first.flags)
+        return {'size': round(line.first.size * 2) / 2, 'family': family, 'bold': is_bold(name), 'color': '#%02x%02x%02x' % line.first.color[:3]}
+
     def room(self, line, align):
         """How long the line can be before it meets other text, a table line, a form field, a picture or the margin."""
         f = line.first
@@ -209,7 +217,7 @@ def read(source, target, opened):
             for i, pdf_page in enumerate(pdf.pages):
                 page = Page(view[i], pdf_page)
                 pages.append({
-                    'lines': [{'id': x.indexes[0], 'text': x.shown_text, 'box': [round(v, 2) for v in x.box], 'align': page.align(x)} for x in page.lines],
+                    'lines': [{'id': x.indexes[0], 'text': x.shown_text, 'box': [round(v, 2) for v in x.box], 'align': page.align(x), 'style': page.style(x)} for x in page.lines],
                     'left_out': page.left_out,
                 })  # fmt: skip
                 page.view.close()
@@ -237,15 +245,25 @@ def installed():
     return fonts
 
 
+def is_bold(low):
+    return 'bold' in low or 'black' in low
+
+
+def kind_of(name, flags):
+    low = name.lower()
+    if flags & 1 or 'courier' in low:
+        return 'courier'
+    return 'times' if (flags & 2 or any(x in low for x in ('times', 'serif', 'georgia', 'garamond', 'cambria', 'bookman'))) and 'sans' not in low else 'arial'
+
+
 def pick(name, flags, text, fonts):
     """The same font if it is here and has every letter, or else a similar one. Returns (font name, same)."""
     from fontTools.ttLib import TTFont
 
     plain = name.replace(' ', '').replace(',', '-')
     low = plain.lower()
-    bold, italic = 'bold' in low or 'black' in low, 'italic' in low or 'oblique' in low or bool(flags & 64)
-    times = bool(flags & 2) or any(x in low for x in ('times', 'serif', 'georgia', 'garamond', 'cambria', 'bookman')) and 'sans' not in low
-    family = 'Courier' if flags & 1 or 'courier' in low else 'Times' if times else 'Helvetica'
+    bold, italic = is_bold(low), 'italic' in low or 'oblique' in low or bool(flags & 64)
+    family = {'courier': 'Courier', 'times': 'Times', 'arial': 'Helvetica'}[kind_of(name, flags)]
     style = ('Bold' if bold else '') + (('Italic' if family == 'Times' else 'Oblique') if italic else '')
     similar = ALIASES[f'{family}-{style}' if style else 'Times-Roman' if family == 'Times' else family]
     same = [ALIASES.get(plain, plain), {'Arial': 'ArialMT', 'Arial-Bold': 'Arial-BoldMT', 'Arial-Italic': 'Arial-ItalicMT', 'Arial-BoldItalic': 'Arial-BoldItalicMT',
@@ -411,6 +429,23 @@ def change_page(pdf, page, seen, edits, inserts):
             del page.obj[key]
 
 
+def add_text(pdf, page, turned_by, added, inserts):
+    """Draws new lines over the page, upright as people see it."""
+    a, b = round(math.cos(math.radians(turned_by))), round(math.sin(math.radians(turned_by)))
+    fonts, steps = {}, []
+    for new, name in added:
+        font, codes, _ = inserts[name, new['text']]
+        if name not in fonts:
+            fonts[name] = page.add_resource(font, Name.Font, prefix='EditText')
+        steps += [(v, Operator(o)) for v, o in [
+            ([], 'q'), ([number(int(new['color'][i : i + 2], 16) / 255) for i in (1, 3, 5)], 'rg'), ([], 'BT'), ([fonts[name], number(new['size'])], 'Tf'),
+            ([a, b, -b, a, number(new['x']), number(new['y'])], 'Tm'), ([pikepdf.String(codes)], 'Tj'), ([], 'ET'), ([], 'Q'),
+        ]]  # fmt: skip
+    # The page's own instructions may leave the drawing moved or scaled: q and Q undo that.
+    page.contents_add(pdf.make_stream(b'q'), prepend=True)
+    page.contents_add(pdf.make_stream(b'Q\n' + pikepdf.unparse_content_stream(steps)))
+
+
 def own_resources(page):
     """Resources can come from a parent, or be shared with other pages."""
     node = page.obj
@@ -423,14 +458,23 @@ def own_resources(page):
 
 
 def change(source, target, opened, Refused):
-    wanted = json.loads(sys.stdin.buffer.read())
+    work = json.loads(sys.stdin.buffer.read())
+    wanted, added = work['changes'], work['added']
     cannot = Refused("This line can't be changed safely, because of how this PDF was made. Undo that change and try another line.")
     with opened(source) as pdf:
         count = len(pdf.pages)
         view = pypdfium2.PdfDocument(source)
         seen, plans, texts = {}, {}, {}
-        fonts = installed() if any(e['text'] for e in wanted) else {}
+        fonts = installed() if added or any(e['text'] for e in wanted) else {}
         notes = []
+        def font_for(name, flags, text):
+            try:
+                found = pick(name, flags, text, fonts)
+            except LookupError as e:
+                raise Refused(f'No font on this computer can show: {e}') from None
+            texts.setdefault(found[0], set()).add(text)
+            return found
+
         for edit in wanted:
             i = edit['page']
             if i >= count:
@@ -442,14 +486,23 @@ def change(source, target, opened, Refused):
             text = edit['text'] = edit['text'].strip()
             plan = {'text': text, 'scale': 1.0, 'shift': 0.0}
             if text:
-                try:
-                    plan['font'], same = pick(line.first.font, line.first.flags, text, fonts)
-                except LookupError as e:
-                    raise Refused(f'No font on this computer can show: {e}') from None
-                texts.setdefault(plan['font'], set()).add(text)
+                plan['font'], same = font_for(line.first.font, line.first.flags, text)
                 notes.append({'page': i, 'line': edit['line'], 'font': None if same else plan['font']})
             plans.setdefault(i, []).append((line, edit, plan))
+        extra = {}
+        for new in added:
+            i = new['page']
+            if i >= count:
+                raise cannot
+            seen.get(i) or seen.setdefault(i, Page(view[i], pdf.pages[i]))
+            plans.setdefault(i, [])
+            new['text'] = new['text'].strip()
+            name, same = font_for(FAMILIES[new['family']][new['bold']], 0, new['text'])
+            extra.setdefault(i, []).append((new, name))
+            notes.append({'id': new['id'], 'font': None if same else name})
         inserts = embed(pdf, texts, fonts)
+        for (new, name), n in zip([(new, name) for new in added for x, name in extra[new['page']] if x is new], notes[len(notes) - len(added) :]):
+            n['width'] = round(inserts[name, new['text']][2] * new['size'], 2)
 
         note = iter(notes)
         for edit in wanted:
@@ -477,7 +530,10 @@ def change(source, target, opened, Refused):
                 shared = {}
                 for _, _, plan in edits:
                     plan['resources'] = shared
-                change_page(pdf, page, seen[i], edits, inserts)
+                if edits:
+                    change_page(pdf, page, seen[i], edits, inserts)
+                if i in extra:
+                    add_text(pdf, page, seen[i].view.get_rotation(), extra[i], inserts)
         except Unsafe:
             raise cannot from None
         pdf.remove_unreferenced_resources()
@@ -485,7 +541,7 @@ def change(source, target, opened, Refused):
 
         after = pypdfium2.PdfDocument(target)
         try:
-            if len(after) != count or any(not unchanged(seen[i], after[i], edits) for i, edits in plans.items()):
+            if len(after) != count or any(not unchanged(seen[i], after[i], edits, extra.get(i, [])) for i, edits in plans.items()):
                 raise cannot
         finally:
             after.close()
@@ -495,7 +551,7 @@ def change(source, target, opened, Refused):
     return json.dumps(notes)
 
 
-def unchanged(before, view, edits):
+def unchanged(before, view, edits, extra):
     """The new words are there, and all other text says the same in the same place."""
     textpage = view.get_textpage()
     now = [Piece(o, textpage) for o in objects(view) if c.FPDFPageObj_GetType(o) == c.FPDF_PAGEOBJ_TEXT]
@@ -512,5 +568,9 @@ def unchanged(before, view, edits):
             if piece.text.split() != new[i].split():
                 return False
         elif piece.text.split() != old.text.split() or any(abs(a - b) > 0.1 for a, b in zip(piece.matrix, old.matrix)):
+            return False
+    for new, _ in extra:
+        piece = next(rest, None)
+        if piece is None or piece.text.split() != new['text'].split() or abs(piece.x - new['x']) > 0.1 or abs(piece.y - new['y']) > 0.1:
             return False
     return next(rest, None) is None

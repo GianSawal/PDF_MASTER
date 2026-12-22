@@ -47,8 +47,8 @@ class Text(SimpleTestCase):
         self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.addCleanup(change.disable)
 
-    def post(self, data, changes=None, headers=None):
-        body = {'file': SimpleUploadedFile('a.pdf', data)} | ({} if changes is None else {'changes': json.dumps(changes)})
+    def post(self, data, changes=None, headers=None, added=None):
+        body = {'file': SimpleUploadedFile('a.pdf', data)} | ({} if changes is None else {'changes': json.dumps(changes)}) | ({} if added is None else {'added': json.dumps(added)})
         with contextlib.closing(self.client.post('/api/v1/text/', body, headers={'X-Toolkit': '1'} if headers is None else headers)) as r:
             out = r.status_code, b''.join(r.streaming_content) if r.streaming else r.json()['error']['message'], json.loads(r.get('X-Notes', '[]'))
         self.assertEqual(list((self.dir / 'uploads').iterdir()), [])
@@ -128,6 +128,34 @@ class Text(SimpleTestCase):
         for turn in (90, 180, 270):
             out, _ = self.edit(page('BT /T 12 Tf 0 1 -1 0 200 50 Tm (Sideways) Tj ET', rotate=turn), ('Sideways', 'Changed'))
             self.assertIn('Changed', words(out))
+
+    NEW = {'id': 'a', 'page': 0, 'x': 50, 'y': 60, 'text': 'Peña ₱5', 'size': 12, 'family': 'arial', 'bold': False, 'color': '#ff0000'}
+
+    def test_adds_text(self):
+        # The page's own instructions leave the drawing moved and scaled
+        for turn in (0, 90, 180, 270):
+            data = page('q 2 0 0 2 30 30 cm BT /F 14 Tf 40 40 Td (One) Tj ET 0.5 0 0 0.5 9 9 cm', rotate=turn)
+            status, out, notes = self.post(data, added=[self.NEW, self.NEW | {'id': 'b', 'x': 200, 'text': 'Two', 'family': 'times', 'bold': True}])
+            self.assertEqual(status, 200, out)
+            self.assertEqual([(n['id'], n['font']) for n in notes], [('a', None), ('b', None)])
+            one, new, two = self.lines(out)
+            self.assertEqual((one['text'], new['text'], two['text']), ('One', 'Peña ₱5', 'Two'))
+            self.assertEqual(new['style'], {'size': 12, 'family': 'arial', 'bold': False, 'color': '#ff0000'})
+            self.assertEqual((two['style']['family'], two['style']['bold']), ('times', True))
+            x0, y0, x1, y1 = new['box']
+            wide = {0: x1 - 50, 90: y1 - 60, 180: 50 - x0, 270: 60 - y0}[turn]  # upright as people see the page
+            self.assertAlmostEqual(wide, notes[0]['width'], delta=2)
+
+    def test_adds_and_changes_together_and_on_a_blank_page(self):
+        data = page('BT /F 14 Tf 40 200 Td (One) Tj ET', '')
+        line = {'page': 0, 'line': 0, 'was': 'One', 'text': 'First', 'align': 'left', 'fit': False}
+        status, out, notes = self.post(data, [line], added=[self.NEW, self.NEW | {'id': 'b', 'page': 1}])
+        self.assertEqual((status, len(notes)), (200, 3))
+        self.assertEqual([x['text'] for x in self.lines(out)], ['First', 'Peña ₱5'])
+        self.assertEqual([x['text'] for x in self.lines(out, 1)], ['Peña ₱5'])
+        for bad in ({'page': 9}, {'text': '  '}, {'size': 0}, {'color': 'red'}, {'family': 'x'}, {'x': 'nan'}, {'id': '<'}):
+            self.assertEqual(self.post(data, added=[self.NEW | bad])[0], 422, bad)
+        self.assertEqual(self.post(data, added=[])[0], 422)
 
     def test_only_the_changed_page_changes(self):
         data = page('BT /F 14 Tf 40 200 Td (One) Tj ET', 'BT /F 14 Tf 40 200 Td (Two) Tj ET')

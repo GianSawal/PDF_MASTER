@@ -279,7 +279,7 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 
 ## Phase 6 — More conversion, protect, repair
 - [x] **Edit text** (added on request, instead of PDF to Word): change or delete lines already in a PDF; old words removed; refuses if other text would change
-- [ ] (Later, optional) Edit text: add new text in an empty spot
+- [x] Edit text: add new text in an empty spot, also on scans
 - [ ] **PDF to Word** (on hold: pdf2docx scrambles lists, LibreOffice makes a text box per line): evaluate pdf2docx vs alternatives on fixtures; best-effort label; flag OCR need
 - [ ] **PDF to Excel**: inspect existing extractor project → pick adapter (import / API / subprocess); hidden until tested
 - [x] **Protect / Unlock**: modern encryption; passwords never in logs, queue payloads, shell strings, audit

@@ -22,7 +22,7 @@ log = logging.getLogger('jobs')
 S = Job.State
 ACTIVE = [S.QUEUED, S.RUNNING]
 PASSWORD_KINDS = ['protect', 'unlock']  # done at once, never queued: see now()
-TEXT_KINDS = ['read-text', 'change-text']  # the same
+TEXT_KINDS = ['read-text', 'edit-text']  # the same
 at_once = threading.BoundedSemaphore(2)
 
 

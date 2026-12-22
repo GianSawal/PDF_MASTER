@@ -48,14 +48,35 @@ class Change(serializers.Serializer):
         return value
 
 
+class NewText(serializers.Serializer):
+    id = serializers.RegexField(r'^[A-Za-z0-9-]{1,40}$')
+    page = serializers.IntegerField(min_value=0)
+    x = serializers.FloatField(min_value=-100_000, max_value=100_000)  # where the text starts, on its baseline, in PDF units
+    y = serializers.FloatField(min_value=-100_000, max_value=100_000)
+    text = serializers.CharField(max_length=1000)
+    size = serializers.FloatField(min_value=4, max_value=200)
+    family = serializers.ChoiceField(['arial', 'times', 'calibri', 'courier'])
+    bold = serializers.BooleanField()
+    color = serializers.RegexField(r'^#[0-9a-f]{6}$')
+
+    validate_text = Change.validate_text
+
+
 class TextWork(serializers.Serializer):
     file = serializers.FileField(max_length=None)
     changes = serializers.JSONField(required=False, binary=True)
+    added = serializers.JSONField(required=False, binary=True)
 
-    def validate_changes(self, value):
-        many = Change(data=value, many=True, allow_empty=False, max_length=300)
+    def several(self, kind, value):
+        many = kind(data=value, many=True, allow_empty=False, max_length=300)
         many.is_valid(raise_exception=True)
         return many.validated_data
+
+    def validate_changes(self, value):
+        return self.several(Change, value)
+
+    def validate_added(self, value):
+        return self.several(NewText, value)
 
 
 class JobOut(serializers.ModelSerializer):
