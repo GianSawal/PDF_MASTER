@@ -87,6 +87,16 @@ export const TOOLS: Tool[] = [
     Component: lazy(() => import('./page-numbers/PageNumbersTool')),
   },
   {
+    slug: 'fill-forms',
+    name: 'Fill forms',
+    description: 'Fill in a PDF form, then save it editable or flattened.',
+    keywords: 'form fill fillable field checkbox application acroform flatten',
+    group: 'Edit & Sign',
+    released: false,
+    icon: 'M4 4h16v16H4zM8 9h8M8 13h3M14 14l1.5 1.5 3-3',
+    Component: lazy(() => import('./fill-forms/FillFormTool')),
+  },
+  {
     slug: 'images-to-pdf',
     name: 'Images to PDF',
     description: 'Turn JPG or PNG images into a PDF, one image per page.',

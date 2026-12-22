@@ -3,9 +3,8 @@ import type { PdfSource } from '../lib/loadPdf'
 import { markNotes } from '../lib/marks'
 import { formatBytes } from '../lib/names'
 
-/** The open file, a way to change it, and what adding marks does to it. */
-export function FileCard({ source, change }: { source: PdfSource; change: ReactNode }) {
-  const notes = markNotes(source.features)
+/** The open file, a way to change it, and what the tool does to it (by default, what adding marks does). */
+export function FileCard({ source, change, notes = markNotes(source.features) }: { source: PdfSource; change: ReactNode; notes?: string[] }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <p className="truncate font-medium text-slate-900">{source.name}</p>

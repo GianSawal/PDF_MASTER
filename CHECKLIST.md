@@ -204,11 +204,12 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 - [x] Unit tests: every field type survives save and reopen in pdf.js, `ñ` and `₱`, flattened copy has no fields left
 
 ### Step 2 · Fill forms tool
-- [ ] Fields placed over the page preview (reuse the viewer overlay and page geometry), plus a list of fields for keyboard, screen reader and phone
-- [ ] Validation: required, maximum length, allowed options; jump to the field with the problem
-- [ ] Separate "Download editable form" and "Download flattened copy", each with a one-line explanation
-- [ ] Values stay in memory only and are cleared when leaving the tool
-- [ ] E2E: fill every type → both downloads → reopen and check; preview = export on rotated and cropped pages; zero network; keyboard; a11y; phone
+- [x] Fields placed over the page preview (reuse the viewer overlay and page geometry), plus a list of fields for keyboard, screen reader and phone
+- [x] Validation: required, maximum length, allowed options; jump to the field with the problem
+- [x] Separate "Download editable form" and "Download flattened copy", each with a one-line explanation
+- [x] Values stay in memory only and are cleared when leaving the tool
+- [x] E2E: fill every type → both downloads → reopen and check; preview = export on rotated and cropped pages; zero network; keyboard; a11y; phone
+- Tool is registered unreleased; reachable only at `/__dev/fill-forms` until Step 5
 
 ### Step 3 · Compare: text
 - [ ] Two labelled inputs, Original and Revised, with swap; page pairing with unpaired pages flagged

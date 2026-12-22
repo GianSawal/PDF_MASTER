@@ -98,6 +98,19 @@ describe('fillForm, editable copy', () => {
     expect(await valuesOf(out)).toMatchObject({ 'applicant.name': '', remarks: '', agree: '', sex: '', region: '', programs: [], first: 'Yes', code: 'AB-123' })
   })
 
+  it('rich text fields and checkboxes without drawn states can be filled and cleared', async () => {
+    const doc = await PDFDocument.load(FORM)
+    const code = doc.getForm().getTextField('code')
+    code.enableRichFormatting()
+    code.acroField.dict.set(PDFName.of('RV'), PDFHexString.fromText('<body>old</body>'))
+    doc.getForm().getCheckBox('agree').acroField.getWidgets()[0].dict.delete(PDFName.of('AP'))
+    const src = await doc.save({ updateFieldAppearances: false })
+    expect((await fieldsOf(src)).agree.widgets[0].on).toBe('Yes')
+    const out = await save({ code: 'X1', agree: 'Yes' }, false, src)
+    expect(await valuesOf(out)).toMatchObject({ code: 'X1', agree: 'Yes' })
+    expect(await valuesOf(await save({ code: '', agree: '' }, false, src))).toMatchObject({ code: '', agree: '' })
+  })
+
   it('does not change the original bytes', async () => {
     const copy = FORM.slice()
     await save(ALL, true)

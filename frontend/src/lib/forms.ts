@@ -39,6 +39,9 @@ export type FormField = {
   /** dropdown: also accepts text that is not an option. */
   editable: boolean
   multiSelect: boolean
+  /** The form's own text size in points; 0 = automatic. */
+  fontSize: number
+  align: 'left' | 'center' | 'right'
   widgets: FormWidget[]
 }
 
@@ -46,7 +49,7 @@ export type FormField = {
 type Widget = {
   subtype: string; fieldType?: string; fieldName?: string; alternativeText?: string; fieldValue?: unknown; fieldFlags?: number; rect: number[]
   required?: boolean; readOnly?: boolean; multiLine?: boolean; comb?: boolean; maxLen?: number; checkBox?: boolean; radioButton?: boolean
-  hidden?: boolean; exportValue?: string; buttonValue?: string | null; combo?: boolean; multiSelect?: boolean; options?: { exportValue: string; displayValue: string }[]
+  hidden?: boolean; exportValue?: string; buttonValue?: string | null; combo?: boolean; multiSelect?: boolean; defaultAppearanceData?: { fontSize?: number }; textAlignment?: number | null; options?: { exportValue: string; displayValue: string }[]
 }
 
 // Field flags (ISO 32000, 12.7.4), as bit masks
@@ -70,7 +73,8 @@ export async function readFields(pdf: PDFDocumentProxy): Promise<FormField[]> {
       const kind = kindOf(w)
       const [x0, y0, x1, y1] = w.rect
       const [fw, fh] = [Math.abs(x1 - x0), Math.abs(y1 - y0)]
-      const on = (kind === 'checkbox' ? w.exportValue : kind === 'radio' ? w.buttonValue : '') ?? ''
+      // A checkbox without drawn states: pdf-lib will draw them as "Yes".
+      const on = kind === 'checkbox' ? w.exportValue || 'Yes' : (kind === 'radio' && w.buttonValue) || ''
       const widget = { page: i, rect: { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: turned ? fh : fw, h: turned ? fw : fh }, on }
       const known = fields.get(w.fieldName)
       if (known) {
@@ -93,9 +97,15 @@ export async function readFields(pdf: PDFDocumentProxy): Promise<FormField[]> {
         options: (w.options ?? []).map((o) => ({ value: o.exportValue, label: o.displayValue })),
         editable: !!w.combo && !!((w.fieldFlags ?? 0) & COMBO_EDIT),
         multiSelect: !!w.multiSelect,
+        fontSize: Math.abs(w.defaultAppearanceData?.fontSize ?? 0),
+        align: (['left', 'center', 'right'] as const)[w.textAlignment ?? 0] ?? 'left',
         widgets: [widget],
       })
     }
+  }
+  for (const f of fields.values()) {
+    // A radio button without a drawn "on" state can't be told apart from the others.
+    if (f.kind === 'radio' && f.widgets.some((w) => !w.on)) f.kind = 'unsupported'
   }
   return [...fields.values()]
 }
@@ -203,23 +213,20 @@ export async function fillForm(bytes: Uint8Array, values: Record<string, FieldVa
 
     if (field instanceof PDFCheckBox || field instanceof PDFRadioGroup) {
       if (change === undefined) continue
-      if (setButton(field, list[0] ?? '')) continue
-      // No drawn states: let pdf-lib draw them.
-      if (field instanceof PDFCheckBox) {
-        if (list.length) field.check()
-        else field.uncheck()
-        field.updateAppearances()
-      } else {
-        if (list.length) field.select(list[0])
-        else field.clear()
-        field.updateAppearances()
+      if (!setButton(field, list[0] ?? '') && field instanceof PDFCheckBox) {
+        field.updateAppearances() // draws the missing states
+        setButton(field, list[0] ?? '')
       }
       continue
     }
 
     if (field instanceof PDFTextField) {
-      if (change !== undefined) field.setText((list[0] ?? '').replace(/\t/g, ' ') || undefined)
-      else if (!needsDrawing(field, redrawAll)) continue
+      if (change !== undefined) {
+        // Rich text keeps a second, formatted copy of the old value.
+        field.disableRichFormatting()
+        field.acroField.dict.delete(N('RV'))
+        field.setText((list[0] ?? '').replace(/\t/g, ' ') || undefined)
+      } else if (!needsDrawing(field, redrawAll)) continue
       const text = field.getText() ?? ''
       drawValue(field, text, await fontFor(text), acro)
     } else if (field instanceof PDFDropdown || field instanceof PDFOptionList) {

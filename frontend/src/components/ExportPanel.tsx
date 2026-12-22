@@ -3,6 +3,8 @@ import { download } from '../lib/download'
 
 export type ExportResult = { name: string; data: Uint8Array | Blob; type: string; message: string }
 
+type Run = (signal: AbortSignal, progress: (text: string) => void) => Promise<ExportResult>
+
 type Props = {
   summary: ReactNode
   nameLabel: string
@@ -13,7 +15,9 @@ type Props = {
   action: string
   /** Why export is unavailable, or null when it can run. */
   blocker: string | null
-  run: (signal: AbortSignal, progress: (text: string) => void) => Promise<ExportResult>
+  run: Run
+  /** Another way to export the same thing. */
+  second?: { action: string; run: Run }
 }
 
 type Status =
@@ -26,11 +30,11 @@ type Status =
  * Output name, export button, progress, cancel, success and error states.
  * Remount it (change its key) when the tool's inputs change, to clear a stale result.
  */
-export function ExportPanel({ summary, nameLabel, stem, onStemChange, suffix, action, blocker, run }: Props) {
+export function ExportPanel({ summary, nameLabel, stem, onStemChange, suffix, action, blocker, run, second }: Props) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const abort = useRef<AbortController | null>(null)
 
-  async function start() {
+  async function start(run: Run) {
     const ac = new AbortController()
     abort.current = ac
     setStatus({ kind: 'working', progress: 'Working…' })
@@ -73,15 +77,28 @@ export function ExportPanel({ summary, nameLabel, stem, onStemChange, suffix, ac
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={start}
-          disabled={!!blocker}
-          aria-describedby={blocker ? 'export-blocker' : undefined}
-          className="mt-4 w-full rounded-lg bg-accent px-4 py-3 font-medium text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-slate-300"
-        >
-          {action}
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={() => start(run)}
+            disabled={!!blocker}
+            aria-describedby={blocker ? 'export-blocker' : undefined}
+            className="mt-4 w-full rounded-lg bg-accent px-4 py-3 font-medium text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-slate-300"
+          >
+            {action}
+          </button>
+          {second && (
+            <button
+              type="button"
+              onClick={() => start(second.run)}
+              disabled={!!blocker}
+              aria-describedby={blocker ? 'export-blocker' : undefined}
+              className="mt-2 w-full rounded-lg border border-accent px-4 py-3 font-medium text-accent hover:bg-accent-soft/50 disabled:cursor-not-allowed disabled:border-slate-300 disabled:text-slate-500"
+            >
+              {second.action}
+            </button>
+          )}
+        </>
       )}
       {blocker && !working && (
         <p id="export-blocker" className="mt-2 text-sm text-slate-600">
