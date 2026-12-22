@@ -186,12 +186,48 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 - [x] Released to the directory 2026-12-22; README and report done
 
 ## Phase 4 — Forms and compare (browser-only)
-- [ ] **Fill forms**: AcroForm text, checkbox, radio, dropdown; validation; generate appearances
-- [ ] Separate "Download editable form" and "Download flattened copy"
-- [ ] Detect XFA / unsupported forms with clear message
-- [ ] **Compare**: Original vs Revised; index-based page pairing; flag unpaired pages
-- [ ] Synced side-by-side, text diff, separate visual diff; state comparison scope
-- [ ] Tests + report
+
+### Decisions to confirm (defaults in brackets)
+- [ ] Forms, output names: [`<file>_filled.pdf` (still editable) and `<file>_filled-flattened.pdf` (fields become plain page content)]
+- [ ] Forms, empty required fields: [warn and list them, but allow the download, so a half-finished form can be saved]
+- [ ] Forms, digitally signed PDFs: [warn that filling breaks the signature, then allow it, as in Add signature]
+- [ ] Compare, page pairing: [page 1 with page 1, and so on; extra pages flagged as unpaired. An inserted page shifts every later pair, and the tool says so]
+- [ ] Compare, results: [on screen only; no downloadable report in this phase]
+- [ ] New dependency for text differences: [`diff` (jsdiff) 9.0.0, BSD-3-Clause, no dependencies]
+
+### Step 1 · Form reading and saving (shared logic)
+- [ ] List fields with type, page, position, value, options, required, read-only and maximum length
+- [ ] Detect XFA before pdf-lib's `getForm()` is called: it silently deletes XFA data. Refuse XFA-only forms with a clear message; warn on hybrid forms
+- [ ] Clear messages for PDFs with no fields and for unsupported fields (signature, button, file); say that form scripts and automatic calculations don't run
+- [ ] Write values with an embedded font: the default form font fails on `₱`. Refuse characters the font can't show
+- [ ] Fixtures: text, multi-line, checkbox, radio, dropdown, list, required, read-only, max length, rotated and cropped pages, XFA, no fields
+- [ ] Unit tests: every field type survives save and reopen in pdf.js, `ñ` and `₱`, flattened copy has no fields left
+
+### Step 2 · Fill forms tool
+- [ ] Fields placed over the page preview (reuse the viewer overlay and page geometry), plus a list of fields for keyboard, screen reader and phone
+- [ ] Validation: required, maximum length, allowed options; jump to the field with the problem
+- [ ] Separate "Download editable form" and "Download flattened copy", each with a one-line explanation
+- [ ] Values stay in memory only and are cleared when leaving the tool
+- [ ] E2E: fill every type → both downloads → reopen and check; preview = export on rotated and cropped pages; zero network; keyboard; a11y; phone
+
+### Step 3 · Compare: text
+- [ ] Two labelled inputs, Original and Revised, with swap; page pairing with unpaired pages flagged
+- [ ] Word-level differences per page: added and removed, shown with labels or symbols as well as colour
+- [ ] List of changed pages, next / previous change, totals
+- [ ] State the scope: compares extractable text, not formatting; scanned pages have no text, so point to the visual view
+- [ ] Unit tests: identical, added, removed, changed, reflowed lines, empty pages
+
+### Step 4 · Compare: visual
+- [ ] Synced side-by-side view: same page, zoom and scroll position
+- [ ] Separate visual difference view: changed areas highlighted on the page; small rendering differences ignored by a tolerance
+- [ ] Different page sizes or rotation: say so, and don't stretch one page to fit the other
+- [ ] One page pair rendered at a time; cancel; memory limits as in PDF to images
+- [ ] E2E: text, visual and scanned comparisons, unpaired pages, zero network, a11y, phone
+
+### Step 5 · Tests, release, report
+- [ ] Large files timed (500-page compare, form with several hundred fields)
+- [ ] Chromium, Firefox, WebKit and the production build; keyboard and phone
+- [ ] Release Fill forms (Edit & Sign) and Compare; README; report
 
 ## Phase 5 — Backend + OCR, Compress, Office to PDF
 - [ ] `backend/`: Django + DRF, Celery + Redis, MySQL for job records, Docker Compose
