@@ -30,10 +30,10 @@ export default function CompressTool() {
 
 function Workspace({ source, change, info, kind, setKind }: { source: PdfSource; change: ReactNode; info: ServiceInfo; kind: Kind; setKind: (k: Kind) => void }) {
   const [customStem, setCustomStem] = useState<string | null>(null)
-  const { running, run: send } = useJob(source)
+  const { running, run: send } = useJob()
   const stem = customStem ?? baseName(outputName(source.name, 'compressed'))
   async function run(signal: AbortSignal, progress: (text: string) => void): Promise<ExportResult> {
-    const r = await send({ kind, doing: 'Compressing' }, signal, progress)
+    const r = await send({ kind, doing: 'Compressing' }, source, signal, progress)
     const saved = Math.round((1 - r.after / r.before) * 100)
     const sizes = `${formatBytes(r.before)} → ${formatBytes(r.after)}`
     const message = r.message || `${sizes} (${saved < 1 ? 'less than 1' : saved}% smaller).${kind === 'compress' && saved < 10 ? ' “Smaller file” may save more if it has pictures or scans.' : ''}`

@@ -1,7 +1,9 @@
 """Job rules. Every state change is one conditional UPDATE, so a cancel and a finish can't both win."""
 import logging
+import os
 import re
 import shutil
+import stat
 import time
 import uuid
 from datetime import timedelta
@@ -23,12 +25,22 @@ def folder(job_id):
 
 
 def input_path(job):
-    return folder(job.id) / 'input.pdf'
+    return folder(job.id) / 'input'
 
 
 def output_path(job):
     # One name per attempt: a worker that was given up on can't overwrite the next one's result.
     return folder(job.id) / f'output-{job.attempts}.pdf'
+
+
+def remove(path):
+    """Deletes a folder. LibreOffice leaves read-only folders, which Windows refuses to delete until that is turned off."""
+
+    def writable(function, name, _):
+        os.chmod(name, stat.S_IWRITE)
+        function(name)
+
+    shutil.rmtree(path, onexc=writable)
 
 
 def clean_name(name):
@@ -39,8 +51,9 @@ def clean_name(name):
 
 
 def kinds():
-    """What this computer can do: text recognition needs Tesseract."""
-    return [k for k in Job.Kind.values if k != Job.Kind.OCR or settings.TESSERACT]
+    """What this computer can do: some kinds need a separate program."""
+    needs = {Job.Kind.OCR: settings.TESSERACT, Job.Kind.OFFICE: settings.SOFFICE}
+    return [k for k in Job.Kind.values if needs.get(k, True)]
 
 
 def create(owner, key, kind, upload, pages=''):
@@ -49,10 +62,16 @@ def create(owner, key, kind, upload, pages=''):
     if existing:
         return existing, False
     if kind not in kinds():
-        raise JobError(503, 'not_installed', 'Text recognition is not installed on this computer.')
+        raise JobError(503, 'not_installed', 'The program this needs is not installed on this computer.')
     if upload.size > settings.MAX_FILE_BYTES:
         raise too_large()
-    if b'%PDF-' not in upload.read(1024):
+    start = upload.read(1024)
+    if kind == Job.Kind.OFFICE:
+        if start.startswith(b'\xd0\xcf\x11\xe0'):  # the old formats, and any file with a password
+            raise JobError(422, 'old_or_locked', 'This file has a password or is in an older format (.doc, .xls, .ppt). Open it in Office, remove the password, and save it as .docx, .xlsx or .pptx.')
+        if not start.startswith(b'PK\x03\x04'):
+            raise JobError(422, 'not_office', "This file isn't a Word, Excel or PowerPoint file (.docx, .xlsx, .pptx).")
+    elif b'%PDF-' not in start:
         raise JobError(422, 'not_pdf', "This file isn't a PDF.")
     if Job.objects.filter(owner=owner, state__in=ACTIVE).count() >= settings.MAX_ACTIVE_JOBS:
         raise JobError(429, 'too_many_jobs', f'You already have {settings.MAX_ACTIVE_JOBS} jobs in progress. Wait for one to finish.')
@@ -113,6 +132,8 @@ def discard(job):
     Job.objects.filter(id=job.id, state=S.RUNNING).update(cancel_requested=True)  # the worker stops it and deletes the files
     job.refresh_from_db()
     if job.state != S.RUNNING:
+        # Expired from now on: no more downloads, and if a file is still in use, the next cleanup tries again.
+        Job.objects.filter(id=job.id, expires_at__gt=now).update(expires_at=now)
         delete_files(job)
         job.refresh_from_db()
     return job
@@ -173,7 +194,7 @@ def delete_files(job):
     """Can be repeated: a file still in use stays on the list for the next cleanup."""
     try:
         if folder(job.id).exists():
-            shutil.rmtree(folder(job.id))
+            remove(folder(job.id))
     except OSError:
         log.warning('Job %s: files not deleted yet, will retry', job.id)
         return
@@ -204,6 +225,6 @@ def cleanup():
             try:
                 if path.stat().st_mtime > limit or (place == 'jobs' and Job.objects.filter(id=path.name, files_deleted=False).exists()):
                     continue
-                shutil.rmtree(path) if path.is_dir() else path.unlink()
+                remove(path) if path.is_dir() else path.unlink()
             except (OSError, ValueError):
                 log.warning('A leftover file could not be deleted yet')

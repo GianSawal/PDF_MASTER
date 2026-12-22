@@ -72,4 +72,4 @@ class Download(Private):
             file = open(path, 'rb')
         except FileNotFoundError:  # deleted a moment ago
             raise services.gone() from None
-        return FileResponse(file, as_attachment=True, filename=f"{PurePath(job.input_name).stem}_{'searchable' if job.kind == Job.Kind.OCR else 'compressed'}.pdf", content_type='application/pdf')
+        return FileResponse(file, as_attachment=True, filename=f"{PurePath(job.input_name).stem}{ {Job.Kind.OCR: '_searchable', Job.Kind.OFFICE: ''}.get(job.kind, '_compressed') }.pdf", content_type='application/pdf')

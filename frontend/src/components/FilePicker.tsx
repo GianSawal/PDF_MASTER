@@ -2,14 +2,15 @@ import { useRef, useState } from 'react'
 import { MAX_FILE_MB } from '../lib/loadPdf'
 import { MAX_UPLOAD_BYTES } from '../lib/signature'
 
-type Props = { onFiles: (files: File[]) => void; multiple?: boolean; compact?: boolean; kind?: 'pdf' | 'image' }
+type Props = { onFiles: (files: File[]) => void; multiple?: boolean; compact?: boolean; kind?: 'pdf' | 'image' | 'office' }
 
 /** Drop zone + button. Accepts any dropped file; the loader checks the content and rejects others with a clear message. */
 export function FilePicker({ onFiles, multiple = true, compact = false, kind = 'pdf' }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const image = kind === 'image'
-  const label = image ? 'Choose images' : multiple ? 'Choose PDF files' : 'Choose a PDF file'
+  const office = kind === 'office'
+  const label = office ? 'Choose a file' : image ? 'Choose images' : multiple ? 'Choose PDF files' : 'Choose a PDF file'
   const take = (list: FileList | null) => {
     const files = Array.from(list ?? [])
     if (files.length) onFiles(multiple ? files : files.slice(0, 1))
@@ -19,7 +20,7 @@ export function FilePicker({ onFiles, multiple = true, compact = false, kind = '
     <input
       ref={input}
       type="file"
-      accept={image ? 'image/png,image/jpeg,.png,.jpg,.jpeg' : 'application/pdf,.pdf'}
+      accept={image ? 'image/png,image/jpeg,.png,.jpg,.jpeg' : office ? '.docx,.xlsx,.pptx' : 'application/pdf,.pdf'}
       multiple={multiple}
       hidden
       onChange={(e) => {
@@ -60,7 +61,7 @@ export function FilePicker({ onFiles, multiple = true, compact = false, kind = '
         {label}
       </button>
       <p className="text-sm text-slate-600">
-        or drop {multiple ? 'them' : 'it'} here · {image ? `PNG or JPG, up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB each` : `up to ${MAX_FILE_MB} MB per file`} · files stay on this device
+        or drop {multiple ? 'them' : 'it'} here · {image ? `PNG or JPG, up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB each` : `${office ? 'Word, Excel or PowerPoint (.docx, .xlsx, .pptx), ' : ''}up to ${MAX_FILE_MB} MB${office ? '' : ' per file'}`} · files stay on this device
       </p>
       {hidden}
     </div>

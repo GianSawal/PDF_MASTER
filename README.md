@@ -1,8 +1,8 @@
 # Office PDF Toolkit
 
 Browser-based PDF tools for office staff: Merge, Split and Organize pages (Phase 1), Add signature and Add stamp (Phase 2),
-Add watermark, Page numbers, Images to PDF and PDF to images (Phase 3), Fill forms and Compare PDFs (Phase 4), and Compress PDF and Make scans searchable (Phase 5).
-Files stay on your computer, and there are no accounts. Every tool runs in the browser except the two Phase 5 tools, which use a small
+Add watermark, Page numbers, Images to PDF and PDF to images (Phase 3), Fill forms and Compare PDFs (Phase 4), and Compress PDF, Make scans searchable and Office to PDF (Phase 5).
+Files stay on your computer, and there are no accounts. Every tool runs in the browser except the three Phase 5 tools, which use a small
 service on the same computer ([backend](backend/README.md)).
 
 ## Everyday use (Windows)
@@ -11,7 +11,7 @@ Double-click **Start PDF Toolkit.cmd**. It opens the toolkit in your browser at 
 
 - **Keep its window open** while you use the toolkit. Close the window to stop everything.
 - Only this computer can open the address. Double-clicking again just opens another browser tab.
-- Compress PDF and Make scans searchable also need MySQL to be running. The other tools work without it.
+- Compress PDF, Make scans searchable and Office to PDF also need MySQL to be running. The other tools work without it.
 - After a change to the app's code, the next start takes a little longer because it rebuilds the app.
 
 **One-time setup:** run `npm install` in `frontend`, then follow the setup in [backend/README.md](backend/README.md).
@@ -34,8 +34,8 @@ npm run preview    # serves dist at http://localhost:4173 to try it
 ```
 
 `dist/` can be hosted on any static web server. Configure the server to return `index.html` for unknown paths,
-so that direct links like `/merge` work. Compress PDF and Make scans searchable then say that their service isn't running.
-The app makes no network requests apart from loading its own files and, for those two tools, using that service.
+so that direct links like `/merge` work. Compress PDF, Make scans searchable and Office to PDF then say that their service isn't running.
+The app makes no network requests apart from loading its own files and, for those three tools, using that service.
 
 ## Tools
 
@@ -53,6 +53,7 @@ The app makes no network requests apart from loading its own files and, for thos
 | Images to PDF | `/images-to-pdf` | Turns PNG or JPG images into a PDF, one image per page. |
 | PDF to images | `/pdf-to-images` | Saves pages as PNG or JPG. Several images are downloaded as a ZIP. |
 | Make scans searchable | `/ocr` | Recognizes the text in scanned pages (OCR), so you can search and copy it. Saves as `<file>_searchable.pdf`. |
+| Office to PDF | `/office-to-pdf` | Turns a Word, Excel or PowerPoint file into a PDF. Saves as `<file>.pdf`. |
 | Compress PDF | `/compress` | Makes a PDF smaller. Saves as `<file>_compressed.pdf`. |
 
 Page ranges use page numbers starting at 1, such as `1-3, 5, 8-10`.
@@ -150,6 +151,18 @@ Page ranges use page numbers starting at 1, such as `1-3, 5, 8-10`.
   time, so Compress PDF waits for a long one to finish.
 - **Privacy:** same as Compress PDF below.
 
+### Office to PDF
+
+- **Files:** `.docx`, `.xlsx` and `.pptx`, one at a time. Older formats (`.doc`, `.xls`, `.ppt`), files with a password and files with macros are refused, with what to do instead.
+- **Layout:** LibreOffice does the converting, so spacing and page breaks can differ from Microsoft Office, especially when a font isn't installed on
+  this computer. For a document where every line break matters, use Save as PDF in Office itself.
+- **Excel:** uses each sheet's print settings. A wide sheet is split over several pages unless it's set to fit on one. Files saved by Excel show the values Excel saved.
+- **Tracked changes** in Word are shown in the PDF, including deleted text. The tool says so when a document has them. Comments, hidden sheets
+  and speaker notes are left out.
+- **Nothing is fetched:** pictures linked from another file or website are left out, and macros never run.
+- **Speed:** about 7 seconds for a short file, most of it LibreOffice starting.
+- **Privacy:** same as Compress PDF below.
+
 ### Compress PDF
 
 - **Keep quality:** repacks the file without changing how it looks. It often saves only a little: 4% on the 95 MB test scan.
@@ -216,7 +229,7 @@ npm run lint
 ```
 
 To test a production build, run `npm run build && npm run preview` in one terminal, then run `BASE_URL=http://localhost:4173 npm run e2e` in another.
-To test the one-click setup, start it and use `BASE_URL=http://localhost:8321`. This also runs the Compress and OCR tests that need the real service.
+To test the one-click setup, start it and use `BASE_URL=http://localhost:8321`. This also runs the Compress, OCR and Office tests that need the real service.
 Tests that import app source modules, or use the dev-only placement page, are skipped against a production build.
 
 Tools that aren't released yet are routed at `/__dev/<slug>` on the dev server. To test them in a production build,
@@ -224,7 +237,7 @@ run `npm run build:preview-tools`, then add `PREVIEW_TOOLS=1` to the command abo
 
 The browser tests:
 - reopen every output with pdf.js (an independent parser) and check page order, size, rotation, crop area and text
-- check that no request could carry document data off the device (Compress PDF and Make scans searchable, which use the local service, have their own tests)
+- check that no request could carry document data off the device (the three tools that use the local service have their own tests)
 - run an axe accessibility scan (WCAG 2.1 A/AA) on every screen
 - check keyboard reordering, phone-sized screens and reduced motion
 - for signatures, stamps, watermarks and page numbers, check that each mark in the exported file sits where the preview showed it, the right way up,
@@ -245,7 +258,7 @@ All test PDFs are synthetic and generated by `scripts/make-fixtures.mjs`. They i
 
 ```
 Start PDF Toolkit.cmd   one-click start (runs backend/start.py)
-backend/                local service for Compress PDF and Make scans searchable
+backend/                local service for Compress PDF, Make scans searchable and Office to PDF
 frontend/
   src/tools/        one folder per tool, and the tool registry
   src/components/   file picker, page thumbnails, viewer, export panel, error display, placement editor

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { runJob, type JobRequest } from './jobs'
-import type { PdfSource } from './loadPdf'
 
-/** Runs one job at a time on the local service. Leaving the tool or changing the file stops it, and deletes the service's copy. */
-export function useJob(source: PdfSource) {
+/** Runs one job at a time on the local service. Leaving the page that uses this stops it, and deletes the service's copy. */
+export function useJob() {
   const [running, setRunning] = useState(false)
   const left = useRef(new AbortController())
   useEffect(() => {
@@ -11,11 +10,11 @@ export function useJob(source: PdfSource) {
     return () => ac.abort()
   }, [])
 
-  async function run(request: JobRequest, signal: AbortSignal, progress: (text: string) => void) {
+  async function run(request: JobRequest, file: { name: string; bytes: Uint8Array } | File, signal: AbortSignal, progress: (text: string) => void) {
     setRunning(true)
     try {
-      const file = new File([source.bytes as BlobPart], source.name, { type: 'application/pdf' })
-      return await runJob(request, file, AbortSignal.any([signal, left.current.signal]), progress)
+      const upload = file instanceof File ? file : new File([file.bytes as BlobPart], file.name, { type: 'application/pdf' })
+      return await runJob(request, upload, AbortSignal.any([signal, left.current.signal]), progress)
     } finally {
       setRunning(false)
     }

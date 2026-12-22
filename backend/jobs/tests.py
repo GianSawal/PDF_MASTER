@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import shutil
+import stat
 import subprocess
 import tempfile
 import threading
@@ -433,7 +434,7 @@ class Worker(Base):
         with mock.patch('jobs.runner.subprocess.Popen', wraps=subprocess.Popen) as popen:
             self.work()
         env = popen.call_args.kwargs['env']
-        self.assertLessEqual(set(env), {'SYSTEMROOT', 'PATH', 'TEMP', 'TMP', 'USERPROFILE', 'TESSDATA_PREFIX'})
+        self.assertLessEqual(set(env), {'SYSTEMROOT', 'PATH', 'TEMP', 'TMP', 'USERPROFILE', 'TESSDATA_PREFIX', 'SOFFICE'})
         self.assertNotIn(settings.DATABASES['default']['PASSWORD'], json.dumps(env))
 
     def test_time_and_memory_limits(self):
@@ -463,6 +464,21 @@ class Worker(Base):
         self.queued()
         job = self.work()
         self.assertEqual(services.discard(job).state, S.EXPIRED)
+
+    def test_a_failed_delete_is_retried_soon(self):
+        job = self.queued()
+        self.work()
+        url = f'/api/v1/jobs/{job.id}/'
+        with mock.patch('jobs.services.remove', side_effect=PermissionError), self.assertLogs('jobs', 'WARNING'):
+            self.client.delete(url)
+        self.assertTrue(services.folder(job.id).exists())
+        self.assertError(self.client.get(url + 'download/'), 410, 'expired')
+        locked = services.folder(job.id) / 'Documents'
+        locked.mkdir()
+        locked.chmod(stat.S_IREAD)
+        services.cleanup()
+        self.assertFalse(services.folder(job.id).exists())
+        self.assertEqual(self.client.get(url).json()['state'], 'expired')
 
     def test_lost_worker_is_retried_once_then_fails(self):
         self.queued()

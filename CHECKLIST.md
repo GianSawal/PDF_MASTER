@@ -263,7 +263,11 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 - [ ] Optional: turn sideways pages upright automatically
 
 ### Step 4 · Office to PDF (needs LibreOffice)
-- [ ] Headless LibreOffice: DOCX/XLSX/PPTX; per-job profile; macros + external refs off
+- [x] Headless LibreOffice: DOCX/XLSX/PPTX; per-job profile; macros + external refs off; files with macros, passwords or old formats refused
+- [x] Tested with links to a website and a local file: nothing fetched. LibreOffice 26.8 blocks these itself; link removal and strict settings are a second layer
+- [x] Warns when a Word file has tracked changes, because the PDF shows deleted text
+- [x] A failed delete of a finished job is retried within a minute instead of after 24 hours
+- [x] Tool `/office-to-pdf`, E2E in 3 browsers with the real service, a11y, keyboard, phone
 
 ### Step 5 · Everyday use on this computer
 - [x] One double-click starts the app, the API and the worker, and stops them together

@@ -127,6 +127,16 @@ export const TOOLS: Tool[] = [
     Component: lazy(() => import('./pdf-images/PdfImagesTool')),
   },
   {
+    slug: 'office-to-pdf',
+    name: 'Office to PDF',
+    description: 'Turn a Word, Excel or PowerPoint file into a PDF.',
+    keywords: 'word excel powerpoint docx xlsx pptx document spreadsheet slides presentation convert',
+    group: 'Convert',
+    released: true,
+    icon: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h4',
+    Component: lazy(() => import('./office/OfficeTool')),
+  },
+  {
     slug: 'ocr',
     name: 'Make scans searchable',
     description: 'Recognize the text in a scanned PDF (OCR), so you can search and copy it.',

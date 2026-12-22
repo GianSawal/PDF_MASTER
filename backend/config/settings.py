@@ -75,7 +75,7 @@ MIN_FREE_BYTES = 2 * 1024**3  # refuse uploads when the disk is nearly full
 RETENTION_HOURS = 24
 RECORD_DAYS = 30  # job records without file names
 MAX_ACTIVE_JOBS = 5  # per browser
-JOB_SECONDS = {'compress': 300, 'shrink': 300, 'ocr': 3600}
+JOB_SECONDS = {'compress': 300, 'shrink': 300, 'ocr': 3600, 'office': 300}
 JOB_MEMORY_BYTES = 1536 * 1024**2
 STALE_SECONDS = 60  # a running job without a heartbeat this long lost its worker
 MAX_ATTEMPTS = 2
@@ -83,6 +83,9 @@ MAX_ATTEMPTS = 2
 # Text recognition: Tesseract is a separate program. None when it isn't installed.
 TESSERACT = shutil.which('tesseract', path=os.pathsep.join([os.environ.get('TESSERACT_DIR', r'C:\Program Files\Tesseract-OCR'), os.environ.get('PATH', '')]))
 TESSDATA_DIR = BASE_DIR / 'tessdata'
+
+# Office to PDF: LibreOffice is a separate program. None when it isn't installed.
+SOFFICE = shutil.which('soffice', path=os.pathsep.join([os.environ.get('LIBREOFFICE_DIR', r'C:\Program Files\LibreOffice\program'), os.environ.get('PATH', '')]))
 
 # Job IDs only, never file names
 LOGGING = {

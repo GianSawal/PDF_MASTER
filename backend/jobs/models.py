@@ -16,6 +16,7 @@ class Job(models.Model):
         COMPRESS = 'compress'  # lossless
         SHRINK = 'shrink'  # lower picture quality
         OCR = 'ocr'  # makes scanned pages searchable
+        OFFICE = 'office'  # Word, Excel or PowerPoint to PDF
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.CharField(max_length=64)  # SHA-256 of the browser's cookie

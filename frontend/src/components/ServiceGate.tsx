@@ -10,7 +10,7 @@ export function ServiceGate({ kind, task, children }: { kind: string; task: stri
   const [title, help] = !info
     ? ['The local service isn’t running.', 'Double-click “Start PDF Toolkit” in the toolkit’s folder and keep its window open, then check again.']
     : !info.kinds.includes(kind)
-      ? [`${task} isn’t set up on this computer.`, 'It needs a free program called Tesseract. The toolkit’s setup notes say how to install it. Then restart the toolkit.']
+      ? [`${task} isn’t set up on this computer.`, `It needs a free program called ${kind === 'office' ? 'LibreOffice' : 'Tesseract'}. The toolkit’s setup notes say how to install it. Then restart the toolkit.`]
       : [`${task} isn’t ready yet.`, 'It may still be starting, or MySQL isn’t running on this computer. Wait a moment, then check again.']
   return (
     <div role="alert" className="max-w-xl rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900">

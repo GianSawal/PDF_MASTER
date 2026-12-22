@@ -151,9 +151,17 @@ def ocr(source, target, pages):
     return message
 
 
-KINDS = {'compress': compress, 'shrink': shrink, 'ocr': ocr}
+
+def office(source, target, _pages):
+    import office_file  # next to this file
+
+    return office_file.to_pdf(source, target, Refused)
+
+
+KINDS = {'compress': compress, 'shrink': shrink, 'ocr': ocr, 'office': office}
 
 if __name__ == '__main__':
+    sys.path.append(str(Path(__file__).parent))  # left out by -I
     kind, source, target, result, pages = sys.argv[1:]
     try:
         out = {'ok': True, 'message': KINDS[kind](source, target, pages)}

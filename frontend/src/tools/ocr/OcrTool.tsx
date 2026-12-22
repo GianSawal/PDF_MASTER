@@ -22,12 +22,12 @@ export default function OcrTool() {
 function Workspace({ source, change, info }: { source: PdfSource; change: ReactNode; info: ServiceInfo }) {
   const [customStem, setCustomStem] = useState<string | null>(null)
   const target = usePageTarget(source.pageCount)
-  const { running, run: send } = useJob(source)
+  const { running, run: send } = useJob()
   const stem = customStem ?? baseName(outputName(source.name, 'searchable'))
 
   async function run(signal: AbortSignal, progress: (text: string) => void): Promise<ExportResult> {
     const pages = target.target === 'all' ? undefined : formatRanges(target.pages.map((p) => p + 1)).replaceAll(' ', '')
-    const r = await send({ kind: 'ocr', pages, doing: 'Reading the pages' }, signal, progress)
+    const r = await send({ kind: 'ocr', pages, doing: 'Reading the pages' }, source, signal, progress)
     return { name: `${baseName(stem)}.pdf`, data: r.data, type: 'application/pdf', message: r.message }
   }
 

@@ -49,8 +49,10 @@ def run(job):
     result = services.folder(job.id) / f'result-{job.attempts}.json'
     output = services.output_path(job)
     folder = services.folder(job.id)
-    # Only what Python and Tesseract need: no database password or secret key. Temporary files go in the job's folder, so they are deleted with it.
+    # Only what the programs need: no database password or secret key. Temporary files go in the job's folder, so they are deleted with it.
     env = {k: os.environ[k] for k in ('SYSTEMROOT', 'PATH') if k in os.environ} | dict.fromkeys(('TEMP', 'TMP', 'USERPROFILE'), str(folder)) | {'TESSDATA_PREFIX': str(settings.TESSDATA_DIR)}
+    if settings.SOFFICE:
+        env['SOFFICE'] = settings.SOFFICE
     if settings.TESSERACT:
         env['PATH'] = f"{Path(settings.TESSERACT).parent}{os.pathsep}{env.get('PATH', '')}"
     args = [sys.executable, '-I', str(Path(__file__).with_name('processors.py')), job.kind, str(services.input_path(job)), str(output), str(result), job.pages]
