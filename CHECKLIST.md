@@ -232,17 +232,41 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 - [x] Release Fill forms (Edit & Sign) and Compare; README; report
 
 ## Phase 5 — Backend + OCR, Compress, Office to PDF
-- [ ] `backend/`: Django + DRF, Celery + Redis, MySQL for job records, Docker Compose
-- [ ] Job API: inputs, jobs, status, cancel, download; session-scoped, opaque IDs, idempotency keys
-- [ ] Job states: queued, running, succeeded, failed, cancelled, expired; handle cancel/finish races
-- [ ] Sandboxed workers: non-root, no network, per-job dirs, CPU/memory/time limits
-- [ ] Input limits (file/page/pixel/decompression); type + parser checks
-- [ ] Private storage, auth downloads, 24 h expiry, retryable cleanup; scrub logs
-- [ ] Show retention period before any upload
-- [ ] **OCR** (OCRmyPDF + Tesseract): ranges, English (+ Filipino if tested), skip pages with text
-- [ ] **Compress** (pikepdf/qpdf): lossless profile; lossy only after license check; show size change
-- [ ] **Office to PDF** (headless LibreOffice): DOCX/XLSX/PPTX; per-job profile; macros + external refs off
-- [ ] Tests (auth, expiry, cancellation) + report
+
+### Decisions
+- [x] Database: local MySQL 8.0, its own `pdf_toolkit` database — chosen by the user 2026-12-22
+- [x] Django 5.2 LTS instead of 6.1, which needs MySQL 8.4
+- [x] Job queue in MySQL instead of Celery + Redis: Redis isn't installed and Celery doesn't officially support Windows
+- [ ] Lossy compression (smaller pictures): needed for real savings on scans; lossless saved 2–4% on the test files
+- [x] Where it runs: only on the user's own computer, for one person — chosen by the user 2026-12-22. Reachable from this computer only
+
+### Step 1 · Job system
+- [x] Job API: upload, list, status, cancel or delete, download; jobs belong to a private browser cookie, unguessable IDs, idempotency keys
+- [x] Job states: queued, running, succeeded, failed, cancelled, expired; cancel/finish races; a lost worker's job is retried once
+- [x] Each file is opened only in a separate process without passwords, with time and memory limits
+- [x] Input limits: file size, page count, active jobs, upload rate, free disk space; type and parser checks
+- [x] Private storage, 24 h expiry, deletion retried when a file is in use; no file names in logs, names erased with the files
+- [x] Compress, lossless (pikepdf): output checked, never larger than the original
+- [x] Tests: ownership, expiry, cancellation, duplicate requests, several workers
+
+### Step 2 · Compress tool in the app
+- [ ] Say before processing that the file is copied to the local service on this computer, and how long it is kept
+- [ ] Upload progress, waiting, cancel, download, delete now; size before and after; clear message when the server is off
+- [ ] E2E, a11y, keyboard, phone; the browser-only tools still send nothing
+
+### Step 3 · OCR (needs Tesseract)
+- [ ] OCRmyPDF + Tesseract: ranges, English (+ Filipino if tested), skip pages with text
+
+### Step 4 · Office to PDF (needs LibreOffice)
+- [ ] Headless LibreOffice: DOCX/XLSX/PPTX; per-job profile; macros + external refs off
+
+### Step 5 · Everyday use on this computer
+- [ ] One double-click starts the app, the API and the worker, and stops them together
+- [ ] Listens on this computer only (127.0.0.1); production web server instead of `runserver`
+- [ ] Tests on that setup + report
+
+### Later, only if others will use it
+- [ ] HTTPS, isolated workers (containers, no network), a MySQL user limited to `pdf_toolkit`
 
 ## Phase 6 — More conversion, protect, repair
 - [ ] **PDF to Word**: evaluate pdf2docx vs alternatives on fixtures; best-effort label; flag OCR need

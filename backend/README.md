@@ -1,0 +1,55 @@
+# Backend
+
+Runs jobs that a browser can't do well. So far: lossless PDF compression. The app doesn't use it yet, and all current tools
+work without it.
+
+## Run it (Windows, for development)
+
+Requires Python 3.14 and MySQL 8.0 or newer.
+
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+copy .env.example .env      # then fill in SECRET_KEY and the database settings; never commit .env
+```
+
+Make a secret key with `python -c "import secrets; print(secrets.token_urlsafe(50))"`. Create the database once, in MySQL Workbench:
+
+```sql
+CREATE DATABASE pdf_toolkit CHARACTER SET utf8mb4;
+```
+
+```powershell
+.venv\Scripts\python manage.py migrate
+.venv\Scripts\python manage.py runserver     # terminal 1: the API, http://localhost:8000/api/v1/info/
+.venv\Scripts\python manage.py runworker     # terminal 2: processes jobs and deletes expired files
+.venv\Scripts\python manage.py test          # uses a temporary test_pdf_toolkit database
+```
+
+`runserver` is for development only.
+
+## API
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/info/` | Job kinds, size limit and how long files are kept |
+| `POST /api/v1/jobs/` | Uploads `file` with `kind=compress`. Needs an `Idempotency-Key` header (16–64 letters, digits or hyphens); repeating a key returns the same job |
+| `GET /api/v1/jobs/` | This browser's latest 50 jobs |
+| `GET /api/v1/jobs/<id>/` | State and sizes |
+| `GET /api/v1/jobs/<id>/download/` | The result |
+| `DELETE /api/v1/jobs/<id>/` | Cancels the job, or deletes its files if it has ended |
+
+Errors look like `{"error": {"code": "too_large", "message": "..."}}`.
+
+## Privacy and safety
+
+- MySQL holds job records only. Files are in `backend/data`, outside anything a web server serves. They expire after 24 hours, or
+  earlier with `DELETE`. **The worker must be running for expired files to be deleted.** Downloads stop at expiry either way.
+- File names are erased together with the files. Logs contain job IDs, never file names. Records are deleted after 30 days.
+- There are no accounts. A job belongs to the browser that uploaded it, through a private cookie.
+- PDFs are opened only in a separate process, which gets no passwords and is stopped after 5 minutes or above 1.5 GB of memory.
+- **Not yet suitable for the open internet or shared office use.** The processing step is not fully sandboxed: on Windows it runs as the same user,
+  with network access. Use a MySQL user limited to `pdf_toolkit` rather than `root`.
+
+mysqlclient is licensed under GPL-2.0-or-later. The other packages are BSD-3-Clause or MPL-2.0.

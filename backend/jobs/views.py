@@ -1,0 +1,73 @@
+from pathlib import PurePath
+
+from django.conf import settings
+from django.http import FileResponse
+from rest_framework.parsers import MultiPartParser
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from . import owner, services
+from .models import Job
+from .serializers import JobOut, NewJob
+
+
+class Private(APIView):
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response['Cache-Control'] = 'private, no-store'
+        return response
+
+    @property
+    def owner(self):
+        return owner.owner_id(owner.token_of(self.request))
+
+
+class Info(Private):
+    """Shown to people before they upload anything."""
+
+    def get(self, request):
+        return Response({'kinds': Job.Kind.values, 'max_file_bytes': settings.MAX_FILE_BYTES, 'retention_hours': settings.RETENTION_HOURS})
+
+
+class Jobs(Private):
+    parser_classes = [MultiPartParser]
+    throttle_scope = 'upload'
+
+    def get_throttles(self):
+        return [ScopedRateThrottle()] if self.request.method == 'POST' else []
+
+    def get(self, request):
+        return Response(JobOut(Job.objects.filter(owner=self.owner).order_by('-created_at')[:50], many=True).data)
+
+    def post(self, request):
+        """Needs an Idempotency-Key header. Being a custom header, it also stops other sites from posting here."""
+        if int(request.META.get('CONTENT_LENGTH') or 0) > settings.MAX_FILE_BYTES + 100_000:
+            raise services.too_large()  # before the body is read
+        data = NewJob(data={'kind': request.data.get('kind'), 'file': request.data.get('file'), 'key': request.headers.get('Idempotency-Key')})
+        data.is_valid(raise_exception=True)
+        token = owner.token_of(request) or owner.new_token()
+        job, created = services.create(owner.owner_id(token), data.validated_data['key'], data.validated_data['kind'], data.validated_data['file'])
+        response = Response(JobOut(job).data, status=201 if created else 200)
+        owner.remember(response, token)
+        return response
+
+
+class JobDetail(Private):
+    def get(self, request, job_id):
+        return Response(JobOut(services.owned(self.owner, job_id)).data)
+
+    def delete(self, request, job_id):
+        """Cancels the job, or deletes its files if it has ended."""
+        return Response(JobOut(services.discard(services.owned(self.owner, job_id))).data)
+
+
+class Download(Private):
+    def get(self, request, job_id):
+        job = services.owned(self.owner, job_id)
+        path = services.result_of(job)
+        try:
+            file = open(path, 'rb')
+        except FileNotFoundError:  # deleted a moment ago
+            raise services.gone() from None
+        return FileResponse(file, as_attachment=True, filename=f'{PurePath(job.input_name).stem}_{job.kind}ed.pdf', content_type='application/pdf')

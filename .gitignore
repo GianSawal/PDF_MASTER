@@ -5,3 +5,8 @@ playwright-report/
 frontend/public/pdfjs/
 frontend/fixtures/
 frontend/.taste-skill/
+backend/.env
+backend/.venv/
+backend/data/
+__pycache__/
+*.pyc
