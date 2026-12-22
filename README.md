@@ -1,8 +1,8 @@
 # Office PDF Toolkit
 
 Browser-based PDF tools for office staff: Merge, Split and Organize pages (Phase 1), Add signature and Add stamp (Phase 2),
-Add watermark, Page numbers, Images to PDF and PDF to images (Phase 3), Fill forms and Compare PDFs (Phase 4), and Compress PDF, Make scans searchable and Office to PDF (Phase 5).
-Files stay on your computer, and there are no accounts. Every tool runs in the browser except the three Phase 5 tools, which use a small
+Add watermark, Page numbers, Images to PDF and PDF to images (Phase 3), Fill forms and Compare PDFs (Phase 4), Compress PDF, Make scans searchable and Office to PDF (Phase 5), and Protect PDF and Unlock PDF (Phase 6).
+Files stay on your computer, and there are no accounts. Every tool runs in the browser except the Phase 5 and 6 tools, which use a small
 service on the same computer ([backend](backend/README.md)).
 
 ## Everyday use (Windows)
@@ -11,7 +11,8 @@ Double-click **Start PDF Toolkit.cmd**. It opens the toolkit in your browser at 
 
 - **Keep its window open** while you use the toolkit. Close the window to stop everything.
 - Only this computer can open the address. Double-clicking again just opens another browser tab.
-- Compress PDF, Make scans searchable and Office to PDF also need MySQL to be running. The other tools work without it.
+- Compress PDF, Make scans searchable and Office to PDF also need MySQL to be running. The other tools, including Protect and Unlock, work without it.
+- After an update, close the toolkit's window and start it again, so that new tools work.
 - After a change to the app's code, the next start takes a little longer because it rebuilds the app.
 
 **One-time setup:** run `npm install` in `frontend`, then follow the setup in [backend/README.md](backend/README.md).
@@ -34,8 +35,8 @@ npm run preview    # serves dist at http://localhost:4173 to try it
 ```
 
 `dist/` can be hosted on any static web server. Configure the server to return `index.html` for unknown paths,
-so that direct links like `/merge` work. Compress PDF, Make scans searchable and Office to PDF then say that their service isn't running.
-The app makes no network requests apart from loading its own files and, for those three tools, using that service.
+so that direct links like `/merge` work. The Phase 5 and 6 tools then say that their service isn't running.
+The app makes no network requests apart from loading its own files and, for those five tools, using that service.
 
 ## Tools
 
@@ -55,6 +56,8 @@ The app makes no network requests apart from loading its own files and, for thos
 | Make scans searchable | `/ocr` | Recognizes the text in scanned pages (OCR), so you can search and copy it. Saves as `<file>_searchable.pdf`. |
 | Office to PDF | `/office-to-pdf` | Turns a Word, Excel or PowerPoint file into a PDF. Saves as `<file>.pdf`. |
 | Compress PDF | `/compress` | Makes a PDF smaller. Saves as `<file>_compressed.pdf`. |
+| Protect PDF | `/protect` | Adds a password that's needed to open the PDF. Saves as `<file>_protected.pdf`. |
+| Unlock PDF | `/unlock` | Removes the password from a PDF you can open. Saves as `<file>_unlocked.pdf`. |
 
 Page ranges use page numbers starting at 1, such as `1-3, 5, 8-10`.
 
@@ -173,12 +176,24 @@ Page ranges use page numbers starting at 1, such as `1-3, 5, 8-10`.
   after 24 hours if something interrupts it (at the next start, if the toolkit was closed).
 - **Limits:** files that need more than 5 minutes or 1.5 GB of memory are stopped with a message.
 
+### Protect PDF and Unlock PDF
+
+- **Protect:** uses AES-256, which current PDF readers open; very old ones may not. Passwords need at least 8 characters.
+- **A forgotten password can't be recovered.** The original file isn't changed, so keep it. Send the password separately from the PDF.
+- **Protect only controls who can open the file.** Anyone with the password can also print, copy, edit or unlock it.
+- **Unlock needs the password.** It can't find or guess one. It also removes limits on printing, copying and editing. A PDF that opens
+  without a password but has such limits needs the owner's password.
+- **Not supported:** PDFs locked with a certificate instead of a password.
+- **Digital signatures** no longer verify after either tool.
+- **Privacy:** the file and password go to the service on the same computer. The password is never saved, logged or put in the database. The
+  service's copy of the file is deleted as soon as the result is sent.
+
 ## Supported inputs
 
 - **Unencrypted PDF files up to 200 MB each.** This includes scanned (image-only) PDFs, mixed page sizes and orientations,
   rotated pages, and pages with a crop area. All of these are preserved, because pages are copied as they are, not re-rendered.
 - **Refused with a message beside the file:**
-  - password-protected or otherwise encrypted PDFs, including ones that open without a password but restrict editing
+  - password-protected or otherwise encrypted PDFs, including ones that open without a password but restrict editing. Use Unlock PDF first
   - damaged or truncated PDFs
   - files that aren't PDFs
   - PDFs with no pages
@@ -229,7 +244,7 @@ npm run lint
 ```
 
 To test a production build, run `npm run build && npm run preview` in one terminal, then run `BASE_URL=http://localhost:4173 npm run e2e` in another.
-To test the one-click setup, start it and use `BASE_URL=http://localhost:8321`. This also runs the Compress, OCR and Office tests that need the real service.
+To test the one-click setup, start it and use `BASE_URL=http://localhost:8321`. This also runs the Compress, OCR, Office and password tests that need the real service.
 Tests that import app source modules, or use the dev-only placement page, are skipped against a production build.
 
 Tools that aren't released yet are routed at `/__dev/<slug>` on the dev server. To test them in a production build,
@@ -237,7 +252,7 @@ run `npm run build:preview-tools`, then add `PREVIEW_TOOLS=1` to the command abo
 
 The browser tests:
 - reopen every output with pdf.js (an independent parser) and check page order, size, rotation, crop area and text
-- check that no request could carry document data off the device (the three tools that use the local service have their own tests)
+- check that no request could carry document data off the device (the tools that use the local service have their own tests)
 - run an axe accessibility scan (WCAG 2.1 A/AA) on every screen
 - check keyboard reordering, phone-sized screens and reduced motion
 - for signatures, stamps, watermarks and page numbers, check that each mark in the exported file sits where the preview showed it, the right way up,
@@ -258,7 +273,7 @@ All test PDFs are synthetic and generated by `scripts/make-fixtures.mjs`. They i
 
 ```
 Start PDF Toolkit.cmd   one-click start (runs backend/start.py)
-backend/                local service for Compress PDF, Make scans searchable and Office to PDF
+backend/                local service for the Phase 5 and 6 tools
 frontend/
   src/tools/        one folder per tool, and the tool registry
   src/components/   file picker, page thumbnails, viewer, export panel, error display, placement editor

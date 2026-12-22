@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from . import owner, services
 from .models import Job
-from .serializers import JobOut, NewJob
+from .serializers import JobOut, NewJob, PasswordWork
 
 
 class Private(APIView):
@@ -30,22 +30,41 @@ class Info(Private):
         return Response({'kinds': services.kinds(), 'max_file_bytes': settings.MAX_FILE_BYTES, 'retention_hours': settings.RETENTION_HOURS, 'worker': services.worker_alive()})
 
 
-class Jobs(Private):
+class Upload(Private):
     parser_classes = [MultiPartParser]
     throttle_scope = 'upload'
 
     def get_throttles(self):
         return [ScopedRateThrottle()] if self.request.method == 'POST' else []
 
+    def fields(self, *names):
+        if int(self.request.META.get('CONTENT_LENGTH') or 0) > settings.MAX_FILE_BYTES + 100_000:
+            raise services.too_large()  # before the body is read
+        return {name: self.request.data[name] for name in names if name in self.request.data}
+
+
+class Passwords(Upload):
+    """Adds or removes a PDF's password and answers with the new file. Nothing is stored."""
+
+    def post(self, request):
+        if 'X-Toolkit' not in request.headers:  # a custom header stops other sites from posting here
+            raise services.JobError(403, 'forbidden', 'The X-Toolkit header is missing.')
+        data = PasswordWork(data=self.fields('kind', 'file', 'password'))
+        data.is_valid(raise_exception=True)
+        data = data.validated_data
+        path = services.with_password(data['kind'], data['file'], data['password'])
+        response = FileResponse(open(path, 'rb'), as_attachment=True, filename='output.pdf', content_type='application/pdf')
+        response._resource_closers.append(lambda: services.remove(path.parent))  # once sent, or when the browser goes away
+        return response
+
+
+class Jobs(Upload):
     def get(self, request):
         return Response(JobOut(Job.objects.filter(owner=self.owner).order_by('-created_at')[:50], many=True).data)
 
     def post(self, request):
         """Needs an Idempotency-Key header. Being a custom header, it also stops other sites from posting here."""
-        if int(request.META.get('CONTENT_LENGTH') or 0) > settings.MAX_FILE_BYTES + 100_000:
-            raise services.too_large()  # before the body is read
-        fields = {name: request.data[name] for name in ('kind', 'file', 'pages') if name in request.data}
-        data = NewJob(data=fields | {'key': request.headers.get('Idempotency-Key')})
+        data = NewJob(data=self.fields('kind', 'file', 'pages') | {'key': request.headers.get('Idempotency-Key')})
         data.is_valid(raise_exception=True)
         data = data.validated_data
         token = owner.token_of(request) or owner.new_token()

@@ -141,6 +141,7 @@ class Api(Base):
     def test_too_many_uploads_are_slowed_down(self):
         codes = [self.upload(b'plain text').status_code for _ in range(31)]
         self.assertEqual((codes[29], codes[30]), (422, 429))
+        self.assertIn('Too many files in one minute', self.upload().json()['error']['message'])
 
     def test_same_key_gives_the_same_job(self):
         first, second = self.upload(key='k' * 20), self.upload(key='k' * 20)

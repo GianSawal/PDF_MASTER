@@ -1,11 +1,10 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ExportPanel, type ExportResult } from '../../components/ExportPanel'
-import { FilePicker } from '../../components/FilePicker'
+import { PlainFileGate } from '../../components/PlainFileGate'
 import { ServiceGate } from '../../components/ServiceGate'
-import { SourceError } from '../../components/SourceError'
 import type { ServiceInfo } from '../../lib/jobs'
 import { MAX_FILE_MB } from '../../lib/loadPdf'
-import { baseName, formatBytes } from '../../lib/names'
+import { baseName } from '../../lib/names'
 import { copyNote, useJob } from '../../lib/useJob'
 
 /** Quick checks before anything is sent; the service checks the content. */
@@ -20,20 +19,12 @@ function problem(file: File) {
 export default function OfficeTool() {
   return (
     <ServiceGate kind="office" task="Office to PDF">
-      {(info) => <Files info={info} />}
+      {(info) => <PlainFileGate kind="office" problem={problem}>{(file, card) => <Workspace file={file} card={card} info={info} />}</PlainFileGate>}
     </ServiceGate>
   )
 }
 
-function Files({ info }: { info: ServiceInfo }) {
-  const [file, setFile] = useState<File | null>(null)
-  const clear = () => setFile(null)
-  if (!file) return <FilePicker kind="office" multiple={false} onFiles={(files) => setFile(files[0])} />
-  const error = problem(file)
-  return error ? <SourceError name={file.name} message={error} onRemove={clear} /> : <Workspace file={file} onClear={clear} info={info} />
-}
-
-function Workspace({ file, onClear, info }: { file: File; onClear: () => void; info: ServiceInfo }) {
+function Workspace({ file, card, info }: { file: File; card: ReactNode; info: ServiceInfo }) {
   const original = file.name.replace(/\.\w+$/, '')
   const [stem, setStem] = useState(baseName(original))
   const { run: send } = useJob()
@@ -45,13 +36,7 @@ function Workspace({ file, onClear, info }: { file: File; onClear: () => void; i
 
   return (
     <div className="flex max-w-xl flex-col gap-5">
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
-        <p className="truncate font-medium text-slate-900">{file.name}</p>
-        <p className="text-sm text-slate-500">{formatBytes(file.size)}</p>
-        <button type="button" onClick={onClear} className="mt-1 text-sm font-medium text-accent underline">
-          Choose a different file
-        </button>
-      </div>
+      {card}
       <ul className="list-disc pl-5 text-sm text-slate-600">
         <li>LibreOffice does the converting, so spacing and page breaks can differ a little from Microsoft Office. Check the PDF before sending it.</li>
         <li>Excel sheets use their own print settings. A wide sheet is split over several pages unless it’s set to fit on one page.</li>

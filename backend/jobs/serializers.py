@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from .models import Job
+from .services import PASSWORD_KINDS
 
 
 class NewJob(serializers.Serializer):
@@ -12,6 +13,23 @@ class NewJob(serializers.Serializer):
     def validate(self, data):
         if 'pages' in data and data['kind'] != Job.Kind.OCR:
             raise serializers.ValidationError('Pages can only be chosen for text recognition.')
+        return data
+
+
+class PasswordWork(serializers.Serializer):
+    kind = serializers.ChoiceField(PASSWORD_KINDS)
+    file = serializers.FileField(max_length=None)
+    password = serializers.CharField(max_length=127, trim_whitespace=False)
+
+    def validate_password(self, value):
+        if len(value.encode()) > 127:  # PDF readers ignore the rest
+            raise serializers.ValidationError('Too long.')
+        return value
+
+    def validate(self, data):
+        password = data['password']
+        if data['kind'] == 'protect' and (len(password) < 8 or password != password.strip() or not password.isprintable()):
+            raise serializers.ValidationError('Use at least 8 characters, with no space at the start or end.')
         return data
 
 

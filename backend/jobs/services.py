@@ -4,9 +4,12 @@ import os
 import re
 import shutil
 import stat
+import tempfile
+import threading
 import time
 import uuid
 from datetime import timedelta
+from pathlib import Path
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -18,6 +21,8 @@ from .models import Job
 log = logging.getLogger('jobs')
 S = Job.State
 ACTIVE = [S.QUEUED, S.RUNNING]
+PASSWORD_KINDS = ['protect', 'unlock']  # done at once, never queued: see with_password
+at_once = threading.BoundedSemaphore(2)
 
 
 def folder(job_id):
@@ -53,7 +58,7 @@ def clean_name(name):
 def kinds():
     """What this computer can do: some kinds need a separate program."""
     needs = {Job.Kind.OCR: settings.TESSERACT, Job.Kind.OFFICE: settings.SOFFICE}
-    return [k for k in Job.Kind.values if needs.get(k, True)]
+    return [k for k in Job.Kind.values if needs.get(k, True)] + PASSWORD_KINDS
 
 
 def create(owner, key, kind, upload, pages=''):
@@ -76,8 +81,7 @@ def create(owner, key, kind, upload, pages=''):
     if Job.objects.filter(owner=owner, state__in=ACTIVE).count() >= settings.MAX_ACTIVE_JOBS:
         raise JobError(429, 'too_many_jobs', f'You already have {settings.MAX_ACTIVE_JOBS} jobs in progress. Wait for one to finish.')
     if shutil.disk_usage(settings.DATA_DIR).free < settings.MIN_FREE_BYTES:
-        log.error('Upload refused: disk almost full')
-        raise JobError(503, 'storage_full', 'The server has no room for new files right now. Try again later.')
+        raise storage_full()
 
     job = Job(
         id=uuid.uuid4(), owner=owner, idempotency_key=key, kind=kind, pages=pages, input_name=clean_name(upload.name), input_size=upload.size,
@@ -99,6 +103,43 @@ def create(owner, key, kind, upload, pages=''):
         raise
     log.info('Job %s queued (%s, %s bytes)', job.id, kind, job.input_size)
     return job, True
+
+
+def with_password(kind, upload, password):
+    """
+    Adds or removes a PDF's password while the browser waits. Returns the result's path; the caller deletes its folder.
+    There is no job record: the password exists only in memory, and nothing about the file reaches the database.
+    """
+    from . import runner
+
+    if upload.size > settings.MAX_FILE_BYTES:
+        raise too_large()
+    if b'%PDF-' not in upload.read(1024):
+        raise JobError(422, 'not_pdf', "This file isn't a PDF.")
+    if shutil.disk_usage(settings.DATA_DIR).free < settings.MIN_FREE_BYTES:
+        raise storage_full()
+    if not at_once.acquire(timeout=60):
+        raise JobError(503, 'busy', 'The service is busy. Try again in a moment.')
+    # In uploads/, so cleanup() removes it if the program is stopped halfway.
+    place = Path(tempfile.mkdtemp(dir=settings.DATA_DIR / 'uploads'))
+    try:
+        upload.seek(0)
+        with open(place / 'input', 'wb') as f:
+            shutil.copyfileobj(upload, f, 1024 * 1024)
+        ok, message = runner.run_now(kind, place / 'input', place / 'output.pdf', password)
+        if not ok:
+            raise JobError(422, 'refused', message)
+        return place / 'output.pdf'
+    except BaseException:
+        remove(place)
+        raise
+    finally:
+        at_once.release()
+
+
+def storage_full():
+    log.error('Upload refused: disk almost full')
+    return JobError(503, 'storage_full', 'The server has no room for new files right now. Try again later.')
 
 
 def too_large():

@@ -3,7 +3,7 @@ import logging
 
 from django.http import JsonResponse
 from rest_framework import status
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import APIException, Throttled, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
@@ -28,6 +28,8 @@ def handler(exc, context):
     if isinstance(exc, ValidationError):
         response.data = body('invalid', 'The request is not valid.') | {'fields': exc.get_full_details()}
         response.status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+    elif isinstance(exc, Throttled):
+        response.data = body('throttled', f'Too many files in one minute. Try again in {round(exc.wait or 0) + 1} seconds.')
     else:
         detail = getattr(exc, 'detail', 'Not found.')
         response.data = body(getattr(detail, 'code', 'not_found'), str(detail))

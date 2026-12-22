@@ -280,7 +280,7 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 ## Phase 6 — More conversion, protect, repair
 - [ ] **PDF to Word**: evaluate pdf2docx vs alternatives on fixtures; best-effort label; flag OCR need
 - [ ] **PDF to Excel**: inspect existing extractor project → pick adapter (import / API / subprocess); hidden until tested
-- [ ] **Protect / Unlock**: modern encryption; passwords never in logs, queue payloads, shell strings, audit
+- [x] **Protect / Unlock**: modern encryption; passwords never in logs, queue payloads, shell strings, audit
 - [ ] **Repair**: keep original, validate output reopens, summarize recovered pages
 - [ ] Tests + report
 

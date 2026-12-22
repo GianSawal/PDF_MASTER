@@ -1,6 +1,7 @@
 """
 Runs in its own process, one job at a time: python -I processors.py <kind> <input> <output> <result.json> <pages>
-Uploaded PDFs are only ever parsed here: no Django, database or passwords in this process.
+Uploaded PDFs are only ever parsed here: no Django or database in this process, and none of the service's own passwords.
+The password for protect and unlock arrives on standard input.
 """
 import io
 import json
@@ -74,8 +75,8 @@ def opened(source):
         raise Refused("This PDF is damaged and can't be read.") from None
 
 
-def check_pages(target, count):
-    with pikepdf.open(target) as check:
+def check_pages(target, count, password=''):
+    with pikepdf.open(target, password=password) as check:
         if len(check.pages) != count:
             raise RuntimeError('page count changed')
 
@@ -158,7 +159,19 @@ def office(source, target, _pages):
     return office_file.to_pdf(source, target, Refused)
 
 
-KINDS = {'compress': compress, 'shrink': shrink, 'ocr': ocr, 'office': office}
+def protect(source, target, _pages):
+    import password_file
+
+    return password_file.protect(source, target, opened, check_pages)
+
+
+def unlock(source, target, _pages):
+    import password_file
+
+    return password_file.unlock(source, target, Refused, check_pages)
+
+
+KINDS = {'compress': compress, 'shrink': shrink, 'ocr': ocr, 'office': office, 'protect': protect, 'unlock': unlock}
 
 if __name__ == '__main__':
     sys.path.append(str(Path(__file__).parent))  # left out by -I
