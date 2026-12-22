@@ -47,6 +47,16 @@ export const TOOLS: Tool[] = [
     Component: lazy(() => import('./organize/OrganizeTool')),
   },
   {
+    slug: 'compare',
+    name: 'Compare PDFs',
+    description: 'See which words were added or removed between two versions of a PDF.',
+    keywords: 'compare difference diff changes revision version original revised',
+    group: 'Pages',
+    released: false,
+    icon: 'M4 4h7v16H4zM13 4h7v16h-7zM6 9h3M6 13h3M15 9h3M15 15h3',
+    Component: lazy(() => import('./compare/CompareTool')),
+  },
+  {
     slug: 'sign',
     name: 'Add signature',
     description: 'Draw, type or upload your signature and place it on the pages.',

@@ -212,11 +212,12 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 - Tool is registered unreleased; reachable only at `/__dev/fill-forms` until Step 5
 
 ### Step 3 · Compare: text
-- [ ] Two labelled inputs, Original and Revised, with swap; page pairing with unpaired pages flagged
-- [ ] Word-level differences per page: added and removed, shown with labels or symbols as well as colour
-- [ ] List of changed pages, next / previous change, totals
-- [ ] State the scope: compares extractable text, not formatting; scanned pages have no text, so point to the visual view
-- [ ] Unit tests: identical, added, removed, changed, reflowed lines, empty pages
+- [x] Two labelled inputs, Original and Revised, with swap; page pairing with unpaired pages flagged
+- [x] Word-level differences per page: added and removed, shown with labels or symbols as well as colour
+- [x] List of changed pages, next / previous change, totals
+- [x] State the scope: compares extractable text, not formatting; scanned pages have no text, so point to the visual view
+- [x] Unit tests: identical, added, removed, changed, reflowed lines, empty pages
+- Tool is registered unreleased; reachable only at `/__dev/compare` until Step 5
 
 ### Step 4 · Compare: visual
 - [ ] Synced side-by-side view: same page, zoom and scroll position

@@ -198,6 +198,7 @@ All versions are pinned exactly in `frontend/package-lock.json`.
 | @expo-google-fonts/tinos | 0.4.2 | MIT (package), OFL-1.1 (font) | Times-style font for page numbers, headers and footers |
 | @dnd-kit/core, sortable, utilities | 6.3.1 / 10.0.0 / 3.2.2 | MIT | Drag and keyboard reordering |
 | fflate | 0.8.4 | MIT | ZIP output |
+| diff | 9.0.0 | BSD-3-Clause | Word differences in Compare PDFs |
 | react, react-dom | 19.3.1 | MIT | UI |
 | react-router | 8.5.4 | MIT | Tool URLs |
 | framer-motion | 15.0.2 | MIT | Page transitions (respects reduced motion) |
