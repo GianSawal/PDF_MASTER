@@ -1,7 +1,7 @@
 """
 Runs in its own process, one job at a time: python -I processors.py <kind> <input> <output> <result.json> <pages>
 Uploaded PDFs are only ever parsed here: no Django or database in this process, and none of the service's own passwords.
-The password for protect and unlock arrives on standard input.
+The password for protect and unlock, and the new words for change-text, arrive on standard input.
 """
 import io
 import json
@@ -171,7 +171,19 @@ def unlock(source, target, _pages):
     return password_file.unlock(source, target, Refused, check_pages)
 
 
-KINDS = {'compress': compress, 'shrink': shrink, 'ocr': ocr, 'office': office, 'protect': protect, 'unlock': unlock}
+def read_text(source, target, _pages):
+    import text_file
+
+    return text_file.read(source, target, opened)
+
+
+def change_text(source, target, _pages):
+    import text_file
+
+    return text_file.change(source, target, opened, Refused)
+
+
+KINDS = {'compress': compress, 'shrink': shrink, 'ocr': ocr, 'office': office, 'protect': protect, 'unlock': unlock, 'read-text': read_text, 'change-text': change_text}
 
 if __name__ == '__main__':
     sys.path.append(str(Path(__file__).parent))  # left out by -I

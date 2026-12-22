@@ -59,7 +59,7 @@ REST_FRAMEWORK = {
     'UNAUTHENTICATED_USER': None,
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
     'EXCEPTION_HANDLER': 'jobs.errors.handler',
-    'DEFAULT_THROTTLE_RATES': {'upload': '30/min'},
+    'DEFAULT_THROTTLE_RATES': {'upload': '30/min', 'text': '120/min'}  # changing text sends the file again after every change,
 }
 
 APP_DIR = BASE_DIR.parent / 'frontend' / 'dist'  # the built app; served by config/urls.py
@@ -75,7 +75,7 @@ MIN_FREE_BYTES = 2 * 1024**3  # refuse uploads when the disk is nearly full
 RETENTION_HOURS = 24
 RECORD_DAYS = 30  # job records without file names
 MAX_ACTIVE_JOBS = 5  # per browser
-JOB_SECONDS = {'compress': 300, 'shrink': 300, 'ocr': 3600, 'office': 300, 'protect': 300, 'unlock': 300}
+JOB_SECONDS = {'compress': 300, 'shrink': 300, 'ocr': 3600, 'office': 300, 'protect': 300, 'unlock': 300, 'read-text': 300, 'change-text': 300}
 JOB_MEMORY_BYTES = 1536 * 1024**2
 STALE_SECONDS = 60  # a running job without a heartbeat this long lost its worker
 MAX_ATTEMPTS = 2

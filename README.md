@@ -1,7 +1,7 @@
 # Office PDF Toolkit
 
 Browser-based PDF tools for office staff: Merge, Split and Organize pages (Phase 1), Add signature and Add stamp (Phase 2),
-Add watermark, Page numbers, Images to PDF and PDF to images (Phase 3), Fill forms and Compare PDFs (Phase 4), Compress PDF, Make scans searchable and Office to PDF (Phase 5), and Protect PDF and Unlock PDF (Phase 6).
+Add watermark, Page numbers, Images to PDF and PDF to images (Phase 3), Fill forms and Compare PDFs (Phase 4), Compress PDF, Make scans searchable and Office to PDF (Phase 5), and Protect PDF, Unlock PDF and Edit text (Phase 6).
 Files stay on your computer, and there are no accounts. Every tool runs in the browser except the Phase 5 and 6 tools, which use a small
 service on the same computer ([backend](backend/README.md)).
 
@@ -11,7 +11,7 @@ Double-click **Start PDF Toolkit.cmd**. It opens the toolkit in your browser at 
 
 - **Keep its window open** while you use the toolkit. Close the window to stop everything.
 - Only this computer can open the address. Double-clicking again just opens another browser tab.
-- Compress PDF, Make scans searchable and Office to PDF also need MySQL to be running. The other tools, including Protect and Unlock, work without it.
+- Compress PDF, Make scans searchable and Office to PDF also need MySQL to be running. The other tools, including Protect, Unlock and Edit text, work without it.
 - After an update, close the toolkit's window and start it again, so that new tools work.
 - After a change to the app's code, the next start takes a little longer because it rebuilds the app.
 
@@ -36,7 +36,7 @@ npm run preview    # serves dist at http://localhost:4173 to try it
 
 `dist/` can be hosted on any static web server. Configure the server to return `index.html` for unknown paths,
 so that direct links like `/merge` work. The Phase 5 and 6 tools then say that their service isn't running.
-The app makes no network requests apart from loading its own files and, for those five tools, using that service.
+The app makes no network requests apart from loading its own files and, for those six tools, using that service.
 
 ## Tools
 
@@ -57,6 +57,7 @@ The app makes no network requests apart from loading its own files and, for thos
 | Office to PDF | `/office-to-pdf` | Turns a Word, Excel or PowerPoint file into a PDF. Saves as `<file>.pdf`. |
 | Compress PDF | `/compress` | Makes a PDF smaller. Saves as `<file>_compressed.pdf`. |
 | Protect PDF | `/protect` | Adds a password that's needed to open the PDF. Saves as `<file>_protected.pdf`. |
+| Edit text | `/edit-text` | Corrects, rewords or deletes lines of text already in a PDF. Saves as `<file>_edited.pdf`. |
 | Unlock PDF | `/unlock` | Removes the password from a PDF you can open. Saves as `<file>_unlocked.pdf`. |
 
 Page ranges use page numbers starting at 1, such as `1-3, 5, 8-10`.
@@ -176,6 +177,21 @@ Page ranges use page numbers starting at 1, such as `1-3, 5, 8-10`.
   after 24 hours if something interrupts it (at the next start, if the toolkit was closed).
 - **Limits:** files that need more than 5 minutes or 1.5 GB of memory are stopped with a message.
 
+### Edit text
+
+- **How it works:** click a line, type, and the page shows the result. The preview is the file you'll download. Undo, redo, or put single lines back.
+- **One line at a time.** Text doesn't flow: a longer line doesn't push others down. If a line is too long for its space, the tool says so and can make its
+  letters smaller, down to half size. Words in another font, such as one bold word, are a line of their own.
+- **Fonts:** the original font is used if it's installed on this computer and has the letters. Otherwise a similar one is used, and the tool says so. In a
+  justified paragraph, a changed line gets normal word spaces, so its right edge may not line up.
+- **Can't be edited:** scans (their pages are pictures), the contents of form fields (use Fill forms), and text in some reusable blocks, such as certain letterheads or
+  watermarks. New text can't be added to an empty spot yet.
+- **Checked before saving:** if any other text on a changed page would move or change, the tool refuses.
+- **Not a redaction tool.** The old words are removed from the page, but bookmarks, comments, attachments or the document's title can still contain them.
+- **Digital signatures** no longer verify after an edit.
+- **Speed:** a 500-page file with 20,000 lines takes about 5 s to open and 1.5 s per change.
+- **Privacy:** the file and your words go to the service on the same computer and aren't kept, logged or put in the database.
+
 ### Protect PDF and Unlock PDF
 
 - **Protect:** uses AES-256, which current PDF readers open; very old ones may not. Passwords need at least 8 characters.
@@ -244,7 +260,7 @@ npm run lint
 ```
 
 To test a production build, run `npm run build && npm run preview` in one terminal, then run `BASE_URL=http://localhost:4173 npm run e2e` in another.
-To test the one-click setup, start it and use `BASE_URL=http://localhost:8321`. This also runs the Compress, OCR, Office and password tests that need the real service.
+To test the one-click setup, start it and use `BASE_URL=http://localhost:8321`. This also runs the Compress, OCR, Office, password and Edit text tests that need the real service.
 Tests that import app source modules, or use the dev-only placement page, are skipped against a production build.
 
 Tools that aren't released yet are routed at `/__dev/<slug>` on the dev server. To test them in a production build,

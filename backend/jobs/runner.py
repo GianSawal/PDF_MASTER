@@ -116,7 +116,7 @@ def run(job):
 
 
 def run_now(kind, source, output, secret):
-    """For work with a password: no job record, so nothing about it reaches the database. Returns (worked, message)."""
+    """For work with a password or with someone's words: no job record, so nothing about it reaches the database. Returns (worked, message)."""
     result = output.with_name('result.json')
     process = launch(kind, source, output, result, secret=secret)
     started = time.monotonic()

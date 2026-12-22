@@ -57,7 +57,7 @@ export const previewToolsAvailable = !process.env.BASE_URL || !!process.env.PREV
 
 export const expectNoUploads = (offending: string[]) => expect(offending, 'requests that could carry document data').toEqual([])
 
-export const SERVICE_INFO = { kinds: ['compress', 'shrink', 'ocr', 'office', 'protect', 'unlock'], max_file_bytes: 200 * 1024 * 1024, retention_hours: 24, worker: true }
+export const SERVICE_INFO = { kinds: ['compress', 'shrink', 'ocr', 'office', 'protect', 'unlock', 'read-text', 'change-text'], max_file_bytes: 200 * 1024 * 1024, retention_hours: 24, worker: true }
 type Step = { state: string; message?: string; progress?: number }
 /** A pretend service. `steps`: answers to successive status requests; the last one repeats. Returns the calls made. */
 export async function service(page: Page, { info = SERVICE_INFO as object | null, steps = [{ state: 'succeeded' }] as Step[], size = 100_000, refuse = '' } = {}) {

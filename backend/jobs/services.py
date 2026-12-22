@@ -21,7 +21,8 @@ from .models import Job
 log = logging.getLogger('jobs')
 S = Job.State
 ACTIVE = [S.QUEUED, S.RUNNING]
-PASSWORD_KINDS = ['protect', 'unlock']  # done at once, never queued: see with_password
+PASSWORD_KINDS = ['protect', 'unlock']  # done at once, never queued: see now()
+TEXT_KINDS = ['read-text', 'change-text']  # the same
 at_once = threading.BoundedSemaphore(2)
 
 
@@ -58,7 +59,7 @@ def clean_name(name):
 def kinds():
     """What this computer can do: some kinds need a separate program."""
     needs = {Job.Kind.OCR: settings.TESSERACT, Job.Kind.OFFICE: settings.SOFFICE}
-    return [k for k in Job.Kind.values if needs.get(k, True)] + PASSWORD_KINDS
+    return [k for k in Job.Kind.values if needs.get(k, True)] + PASSWORD_KINDS + TEXT_KINDS
 
 
 def create(owner, key, kind, upload, pages=''):
@@ -105,10 +106,10 @@ def create(owner, key, kind, upload, pages=''):
     return job, True
 
 
-def with_password(kind, upload, password):
+def now(kind, upload, secret):
     """
-    Adds or removes a PDF's password while the browser waits. Returns the result's path; the caller deletes its folder.
-    There is no job record: the password exists only in memory, and nothing about the file reaches the database.
+    Works on a PDF while the browser waits. Returns (the result's path, message); the caller deletes the path's folder.
+    There is no job record: `secret` (a password or new words) exists only in memory, and nothing about the file reaches the database.
     """
     from . import runner
 
@@ -126,10 +127,10 @@ def with_password(kind, upload, password):
         upload.seek(0)
         with open(place / 'input', 'wb') as f:
             shutil.copyfileobj(upload, f, 1024 * 1024)
-        ok, message = runner.run_now(kind, place / 'input', place / 'output.pdf', password)
+        ok, message = runner.run_now(kind, place / 'input', place / 'output.pdf', secret)
         if not ok:
             raise JobError(422, 'refused', message)
-        return place / 'output.pdf'
+        return place / 'output.pdf', message
     except BaseException:
         remove(place)
         raise

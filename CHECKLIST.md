@@ -278,7 +278,9 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 - [ ] HTTPS, isolated workers (containers, no network), a MySQL user limited to `pdf_toolkit`
 
 ## Phase 6 — More conversion, protect, repair
-- [ ] **PDF to Word**: evaluate pdf2docx vs alternatives on fixtures; best-effort label; flag OCR need
+- [x] **Edit text** (added on request, instead of PDF to Word): change or delete lines already in a PDF; old words removed; refuses if other text would change
+- [ ] (Later, optional) Edit text: add new text in an empty spot
+- [ ] **PDF to Word** (on hold: pdf2docx scrambles lists, LibreOffice makes a text box per line): evaluate pdf2docx vs alternatives on fixtures; best-effort label; flag OCR need
 - [ ] **PDF to Excel**: inspect existing extractor project → pick adapter (import / API / subprocess); hidden until tested
 - [x] **Protect / Unlock**: modern encryption; passwords never in logs, queue payloads, shell strings, audit
 - [ ] **Repair**: keep original, validate output reopens, summarize recovered pages

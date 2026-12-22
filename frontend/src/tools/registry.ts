@@ -57,6 +57,16 @@ export const TOOLS: Tool[] = [
     Component: lazy(() => import('./compare/CompareTool')),
   },
   {
+    slug: 'edit-text',
+    name: 'Edit text',
+    description: 'Correct, reword or delete text that is already in a PDF.',
+    keywords: 'change fix typo replace words type rewrite name date amount',
+    group: 'Edit & Sign',
+    released: true,
+    icon: 'M4 5h10M9 5v14M6 19h6M18 9v10M16 9h4M16 19h4',
+    Component: lazy(() => import('./edit-text/EditTextTool')),
+  },
+  {
     slug: 'sign',
     name: 'Add signature',
     description: 'Draw, type or upload your signature and place it on the pages.',

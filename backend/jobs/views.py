@@ -1,3 +1,4 @@
+import json
 from pathlib import PurePath
 
 from django.conf import settings
@@ -9,7 +10,7 @@ from rest_framework.views import APIView
 
 from . import owner, services
 from .models import Job
-from .serializers import JobOut, NewJob, PasswordWork
+from .serializers import JobOut, NewJob, PasswordWork, TextWork
 
 
 class Private(APIView):
@@ -43,19 +44,45 @@ class Upload(Private):
         return {name: self.request.data[name] for name in names if name in self.request.data}
 
 
-class Passwords(Upload):
-    """Adds or removes a PDF's password and answers with the new file. Nothing is stored."""
+class AtOnce(Upload):
+    """Answers with the result itself. Nothing is stored."""
 
-    def post(self, request):
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
         if 'X-Toolkit' not in request.headers:  # a custom header stops other sites from posting here
             raise services.JobError(403, 'forbidden', 'The X-Toolkit header is missing.')
+
+    def answer(self, kind, file, secret, content_type='application/pdf'):
+        path, message = services.now(kind, file, secret)
+        response = FileResponse(open(path, 'rb'), as_attachment=True, filename='output', content_type=content_type)
+        response._resource_closers.append(lambda: services.remove(path.parent))  # once sent, or when the browser goes away
+        if message:
+            response['X-Notes'] = message
+        return response
+
+
+class Passwords(AtOnce):
+    """Adds or removes a PDF's password."""
+
+    def post(self, request):
         data = PasswordWork(data=self.fields('kind', 'file', 'password'))
         data.is_valid(raise_exception=True)
         data = data.validated_data
-        path = services.with_password(data['kind'], data['file'], data['password'])
-        response = FileResponse(open(path, 'rb'), as_attachment=True, filename='output.pdf', content_type='application/pdf')
-        response._resource_closers.append(lambda: services.remove(path.parent))  # once sent, or when the browser goes away
-        return response
+        return self.answer(data['kind'], data['file'], data['password'])
+
+
+class Text(AtOnce):
+    """Lists a PDF's lines of text, or with `changes`, answers with the changed PDF and notes about each change."""
+
+    throttle_scope = 'text'
+
+    def post(self, request):
+        data = TextWork(data=self.fields('file', 'changes'))
+        data.is_valid(raise_exception=True)
+        data = data.validated_data
+        if 'changes' not in data:
+            return self.answer('read-text', data['file'], '', 'application/json')
+        return self.answer('change-text', data['file'], json.dumps(data['changes']))
 
 
 class Jobs(Upload):

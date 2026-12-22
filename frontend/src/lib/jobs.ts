@@ -46,23 +46,21 @@ function upload({ kind, pages }: JobRequest, file: File, signal: AbortSignal, pr
   })
 }
 
-/** Adds or removes a password. Done while waiting, with no job on the service: the password and file are kept nowhere. */
-export function changePassword(kind: 'protect' | 'unlock', file: File, password: string, signal: AbortSignal, progress: (text: string) => void): Promise<Blob> {
+/** Work done while waiting, with no job on the service: the file, and the password or words sent with it, are kept nowhere. */
+function atOnce(path: string, fields: Record<string, string>, file: File, doing: string, signal: AbortSignal, progress: (text: string) => void): Promise<{ data: Blob; notes: string | null }> {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted()
     const xhr = new XMLHttpRequest()
     const form = new FormData()
-    form.append('kind', kind)
-    form.append('password', password)
+    for (const [name, value] of Object.entries(fields)) form.append(name, value)
     form.append('file', file)
-    xhr.open('POST', `${API}passwords/`)
+    xhr.open('POST', API + path)
     xhr.setRequestHeader('X-Toolkit', '1')
     xhr.responseType = 'blob'
-    const doing = kind === 'protect' ? 'Adding the password…' : 'Removing the password…'
     progress(doing)
     xhr.upload.onprogress = (e) => progress(e.lengthComputable && e.loaded < e.total ? `Copying to the local service… ${Math.floor((e.loaded / e.total) * 100)}%` : doing)
     xhr.onload = async () => {
-      if (xhr.status === 200) return resolve(xhr.response)
+      if (xhr.status === 200) return resolve({ data: xhr.response, notes: xhr.getResponseHeader('X-Notes') })
       const body = await (xhr.response as Blob).text().then(JSON.parse).catch(() => null)
       reject(new Error(body?.error?.message ?? STOPPED))
     }
@@ -71,6 +69,28 @@ export function changePassword(kind: 'protect' | 'unlock', file: File, password:
     signal.addEventListener('abort', () => xhr.abort())
     xhr.send(form)
   })
+}
+
+export const changePassword = async (kind: 'protect' | 'unlock', file: File, password: string, signal: AbortSignal, progress: (text: string) => void) =>
+  (await atOnce('passwords/', { kind, password }, file, kind === 'protect' ? 'Adding the password…' : 'Removing the password…', signal, progress)).data
+
+export type Align = 'left' | 'centre' | 'right'
+/** `box`: x0, y0, x1, y1 in PDF units. `align`: the service's guess. */
+export type TextLine = { id: number; text: string; box: [number, number, number, number]; align: Align }
+/** `left_out`: the page has text that can't be changed. */
+export type TextPage = { lines: TextLine[]; left_out: boolean }
+export type TextChange = { page: number; line: number; was: string; text: string; align: Align; /** Smaller letters if it is too long. */ fit: boolean }
+/** `font`: a similar font was used. `over`: this many times longer than its space. `size`: percent, when made smaller. */
+export type TextNote = { page: number; line: number; font: string | null; over?: number | null; size?: number }
+
+export async function readText(file: File, signal: AbortSignal): Promise<TextPage[]> {
+  const { data } = await atOnce('text/', {}, file, '', signal, () => {})
+  return JSON.parse(await data.text()).pages
+}
+
+export async function changeText(file: File, changes: TextChange[], signal: AbortSignal): Promise<{ data: Blob; notes: TextNote[] }> {
+  const { data, notes } = await atOnce('text/', { changes: JSON.stringify(changes) }, file, '', signal, () => {})
+  return { data, notes: JSON.parse(notes ?? '[]') }
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))

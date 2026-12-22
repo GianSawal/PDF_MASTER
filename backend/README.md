@@ -1,6 +1,6 @@
 # Backend
 
-Runs jobs that a browser can't do well. So far: PDF compression, for the Compress tool, text recognition, for Make scans searchable, Office to PDF, and adding or removing a PDF's password. All other tools work without it.
+Runs jobs that a browser can't do well. So far: PDF compression, for the Compress tool, text recognition, for Make scans searchable, Office to PDF, adding or removing a PDF's password, and editing text in a PDF. All other tools work without it.
 
 ## Setup (Windows, once)
 
@@ -62,6 +62,7 @@ If MySQL is off, it keeps trying, and the other tools work meanwhile. If port 83
 | `GET /api/v1/jobs/<id>/` | State, sizes, and progress in percent for text recognition |
 | `GET /api/v1/jobs/<id>/download/` | The result |
 | `POST /api/v1/passwords/` | Adds or removes a password and answers with the PDF: `file`, `password` and `kind=protect` or `kind=unlock`. Needs an `X-Toolkit` header. Makes no job and works without MySQL or the worker |
+| `POST /api/v1/text/` | With `file`: the lines of text on each page, as JSON. With `changes` too: the changed PDF, and notes about each change in the `X-Notes` header. Needs an `X-Toolkit` header. Makes no job and works without MySQL or the worker |
 | `DELETE /api/v1/jobs/<id>/` | Cancels the job, or deletes its files if it has ended |
 
 Errors look like `{"error": {"code": "too_large", "message": "..."}}`.
@@ -71,8 +72,9 @@ Errors look like `{"error": {"code": "too_large", "message": "..."}}`.
 - MySQL holds job records only. Files are in `backend/data`, outside anything a web server serves. They expire after 24 hours, or
   earlier with `DELETE`. **The worker must be running for expired files to be deleted.** Downloads stop at expiry either way.
 - File names are erased together with the files. Logs contain job IDs, never file names. Records are deleted after 30 days.
-- PDF passwords are never written to disk, the database or the log. They reach the separate process through a pipe, not its command line. That file is deleted
+- PDF passwords, and the words typed in Edit text, are never written to disk, the database or the log. They reach the separate process through a pipe, not its command line. That file is deleted
   as soon as the answer is sent.
+- Edit text puts letters from fonts installed on this computer into the PDF. Fonts whose licence forbids that are skipped.
 - There are no accounts. A job belongs to the browser that uploaded it, through a private cookie.
 - Office files are copied without outside links first, and LibreOffice runs with a throwaway profile, macros off and no working internet proxy.
 - PDFs and Office files are opened only in a separate process, which gets none of the service's own passwords and is stopped after 5 minutes (1 hour for text recognition) or above 1.5 GB of memory.
@@ -81,4 +83,4 @@ Errors look like `{"error": {"code": "too_large", "message": "..."}}`.
   with network access. Use a MySQL user limited to `pdf_toolkit` rather than `root`.
 
 mysqlclient is licensed under GPL-2.0-or-later. waitress is ZPL-2.1. OCRmyPDF is MPL-2.0 and installs
-fpdf2 and img2pdf (LGPL-3.0). The other packages listed in `requirements.txt` are BSD-3-Clause or MPL-2.0.
+fpdf2 and img2pdf (LGPL-3.0). fontTools is MIT. The other packages listed in `requirements.txt` are BSD-3-Clause, Apache-2.0 or MPL-2.0.

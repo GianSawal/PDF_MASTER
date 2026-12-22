@@ -33,6 +33,31 @@ class PasswordWork(serializers.Serializer):
         return data
 
 
+class Change(serializers.Serializer):
+    page = serializers.IntegerField(min_value=0)
+    line = serializers.IntegerField(min_value=0)
+    was = serializers.CharField(max_length=5000)  # so a change can't land on another line
+    text = serializers.CharField(max_length=1000, allow_blank=True)
+    align = serializers.ChoiceField(['left', 'centre', 'right'])
+    fit = serializers.BooleanField()
+
+    def validate_text(self, value):
+        value = value.replace('\u00a0', ' ')
+        if not value.isprintable():
+            raise serializers.ValidationError('One line of normal text only.')
+        return value
+
+
+class TextWork(serializers.Serializer):
+    file = serializers.FileField(max_length=None)
+    changes = serializers.JSONField(required=False, binary=True)
+
+    def validate_changes(self, value):
+        many = Change(data=value, many=True, allow_empty=False, max_length=300)
+        many.is_valid(raise_exception=True)
+        return many.validated_data
+
+
 class JobOut(serializers.ModelSerializer):
     class Meta:
         model = Job
