@@ -1,10 +1,8 @@
-// Fill forms (Phase 4, Step 2). Unreleased: /__dev/fill-forms.
+// Fill forms (Phase 4, Step 2). Released at /fill-forms.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { degrees, PDFDocument } from 'pdf-lib'
-import { addBytes, addFixtures, download, expectNoUploads, inspect, previewToolsAvailable, watchNetwork } from './helpers'
-
-test.skip(!previewToolsAvailable, 'unreleased tool')
+import { addBytes, addFixtures, download, expectNoUploads, inspect, watchNetwork } from './helpers'
 
 const EDITABLE = 'Download editable form'
 const FLAT = 'Download flattened copy'
@@ -13,7 +11,7 @@ const onPage = (page: Page, name: string) => page.locator(`[data-field="${name}"
 const shown = (page: Page, n: number) => expect(page.locator(`[data-drawn="${n}"] canvas`)).toBeAttached({ timeout: 20_000 })
 
 async function open(page: Page, file = 'form.pdf') {
-  await page.goto('/__dev/fill-forms')
+  await page.goto('/fill-forms')
   await addFixtures(page, file)
   await shown(page, 1)
   await expect(page.getByRole('button', { name: EDITABLE })).toBeEnabled()
@@ -121,7 +119,7 @@ async function turnedForm() {
 }
 
 test('preview = export: answers land where the box was shown, upright, on every rotation and crop', async ({ page }) => {
-  await page.goto('/__dev/fill-forms')
+  await page.goto('/fill-forms')
   await addBytes(page, 'turned.pdf', await turnedForm())
   const rotations = [0, 90, 180, 270]
   const boxes: { l: number; t: number; r: number; b: number }[] = []
@@ -159,13 +157,13 @@ test('preview = export: answers land where the box was shown, upright, on every 
 
 test('files it cannot fill explain why', async ({ page }) => {
   for (const [file, text] of [['memo-3-pages.pdf', 'no fillable fields'], ['form-xfa.pdf', 'Adobe XFA form'], ['corrupted.pdf', 'damaged']]) {
-    await page.goto('/__dev/fill-forms')
+    await page.goto('/fill-forms')
     await addFixtures(page, file)
     await expect(page.getByRole('alert')).toContainText(text)
     await expect(page.getByRole('button', { name: EDITABLE })).toHaveCount(0)
     expect(await scan(page), file).toEqual([])
   }
-  await page.goto('/__dev/fill-forms')
+  await page.goto('/fill-forms')
   await addFixtures(page, 'form-xfa-hybrid.pdf')
   await expect(page.getByText(/saved copy keeps only the standard form/)).toBeVisible()
   await expect(page.getByRole('button', { name: EDITABLE })).toBeEnabled()

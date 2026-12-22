@@ -12,6 +12,15 @@ describe('wordsOf', () => {
     expect(words.map((x) => x.eol)).toEqual([false, false, true, true])
     expect(wordsOf([{ str: ' ', hasEOL: true }])).toEqual([])
   })
+  it('keeps texts drawn in different places apart, but not the pieces of one word', () => {
+    const at = (str: string, x: number, y: number, width: number) => ({ str, hasEOL: false, transform: [10, 0, 0, 10, x, y], width })
+    const words = (...items: ReturnType<typeof at>[]) => wordsOf(items).map((x) => x.text)
+    expect(words(at('appearance', 50, 345, 50), at('Peña', 201, 765, 22))).toEqual(['appearance', 'Peña'])
+    expect(words(at('Memo', 50, 700, 24), at('randum', 74.2, 700, 30))).toEqual(['Memorandum'])
+    expect(words(at('m', 50, 700, 8), at('2', 58, 703.5, 4))).toEqual(['m2'])
+    const up = (str: string, y: number) => ({ str, hasEOL: false, transform: [0, 10, -10, 0, 50, y], width: 24 }) // text running upwards
+    expect(wordsOf([up('Memo', 100), up('randum', 124)]).map((x) => x.text)).toEqual(['Memorandum'])
+  })
   it('ligatures, combined accents and soft hyphens equal plain letters', () => {
     expect(w('of\uFB01ce Pen\u0303a co\u00ADop').map((x) => x.text)).toEqual(['office', 'Peña', 'coop'])
   })

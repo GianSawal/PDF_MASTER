@@ -1,7 +1,7 @@
 # Office PDF Toolkit
 
 Browser-based PDF tools for office staff: Merge, Split and Organize pages (Phase 1), Add signature and Add stamp (Phase 2),
-and Add watermark, Page numbers, Images to PDF and PDF to images (Phase 3).
+Add watermark, Page numbers, Images to PDF and PDF to images (Phase 3), and Fill forms and Compare PDFs (Phase 4).
 Everything runs in the browser: files, thumbnails and file names stay on the device, and there's no server or account.
 
 ## Run it
@@ -31,10 +31,12 @@ so that direct links like `/merge` work. The app makes no network requests apart
 | Merge PDFs | `/merge` | Combines 2 or more PDFs in the order shown. Reorder by dragging, with the keyboard, or with the arrow buttons. |
 | Split PDF | `/split` | Splits by page ranges (one file per range), splits every N pages, or extracts chosen pages into one file. Several outputs are downloaded as a ZIP. |
 | Organize pages | `/organize` | Reorders, rotates, deletes and duplicates pages, with multi-select and undo/redo. |
+| Compare PDFs | `/compare` | Shows what changed between two versions of a PDF: words added and removed, or how the pages look. Results stay on screen. |
 | Add signature | `/sign` | Draws, types or uploads a signature and places it on one or more pages. Saves as `<file>_signature-added.pdf`. |
 | Add stamp | `/stamp` | Stamps RECEIVED, APPROVED, FOR REVIEW, DRAFT or custom text, optionally with the date and time. Saves as `<file>_stamped.pdf`. |
 | Add watermark | `/watermark` | Marks pages CONFIDENTIAL, DRAFT or COPY, or with custom text or an uploaded logo. Saves as `<file>_watermarked.pdf`. |
 | Page numbers | `/page-numbers` | Adds page numbers, headers and footers. Saves as `<file>_numbered.pdf`. |
+| Fill forms | `/fill-forms` | Fills in PDF form fields. Saves as `<file>_filled.pdf` (still editable) or `<file>_filled-flattened.pdf` (answers become part of the page). |
 | Images to PDF | `/images-to-pdf` | Turns PNG or JPG images into a PDF, one image per page. |
 | PDF to images | `/pdf-to-images` | Saves pages as PNG or JPG. Several images are downloaded as a ZIP. |
 
@@ -80,6 +82,31 @@ Page ranges use page numbers starting at 1, such as `1-3, 5, 8-10`.
 - **Header and footer options:** six positions, up to 100 characters each, 8–16 pt, in Inter or Tinos (Times style). Text that is wider than
   the page is made smaller. The tool warns when texts run into each other.
 
+### Fill forms
+
+- **Fields:** text, multi-line text, checkboxes, radio buttons, dropdowns and lists. Fill them on the page or in the list beside it.
+  Read-only fields are shown but can't be changed. Signature, button, password and file fields can't be filled.
+- **Checks:** text that is too long, values that aren't in the list and characters the font can't show block the download. Empty
+  required fields only give a warning, so a half-finished form can be saved.
+- **Form scripts don't run.** Automatic totals and other calculations aren't updated, and the tool says so.
+- **Text appearance:** answers are drawn in Helvetica, or Inter when Helvetica lacks a character such as ₱, not in the form's own font. The
+  form's own text size is used, made smaller only if the text wouldn't fit. Text never gets smaller than about 3 pt, so very long
+  text in a very small box can still be cut off.
+- **Field names:** the list shows the description stored in the form. Forms without one show internal names, and so do some radio button groups.
+- **Adobe XFA forms:** XFA-only forms are refused. For files with both kinds, the saved copy keeps only the standard form.
+- **Storage:** answers stay in memory only. They're cleared, without asking, when you leave the tool or choose another file.
+
+### Compare PDFs
+
+- **Pages are paired by number:** page 1 with page 1, and so on. An inserted or removed page makes every page after it compare with the
+  wrong one. Pages that only one file has are listed as not compared.
+- **Text view:** compares words, including punctuation and capitals. Text that only moved to another line counts as the same. Tables or
+  columns stored in a different order can show unchanged words as changes. Scanned pages have no text to compare.
+- **Visual view:** compares how the pages look at 144 DPI, one page at a time, and outlines changed areas. This works for scanned pages too.
+  It ignores shifts of about half a point and slight colour differences, so very faint changes can be missed. Two separate scans of
+  the same paper rarely line up, so most of the page is outlined.
+- **Different paper sizes or rotation** are pointed out. The pages are lined up at the top-left corner and never stretched.
+
 ### Images to PDF
 
 - **Inputs:** PNG or JPG, checked by file content, up to 10 MB and 40 megapixels each.
@@ -109,11 +136,11 @@ Page ranges use page numbers starting at 1, such as `1-3, 5, 8-10`.
 - **Not carried into the new file.** The app warns before export when a file contains these:
   - **Digital signatures:** the new file isn't signed. Adding a signature, stamp, watermark or page numbers to a digitally signed PDF
     also breaks that signature. The signature field is kept, but it no longer verifies.
-  - **Form fields:** Merge, Split and Organize keep the current values visible, but the fields may no longer be fillable.
+  - **Form fields:** Fill forms keeps them, or turns them into page content in the flattened copy. Merge, Split and Organize keep the current values visible, but the fields may no longer be fillable.
     Tools that draw on the original file (signature, stamp, watermark, page numbers) keep them fillable.
   - **Bookmarks:** not kept by Merge, Split and Organize.
 - **Also not carried over, with no warning:** document-level items such as attachments, document metadata and
-  internal links between pages may be dropped or stop working. XFA forms haven't been tested.
+  internal links between pages may be dropped or stop working. Adobe XFA form data is dropped.
 
 ## Tested limits
 
@@ -132,6 +159,10 @@ The test files are a 500-page text PDF (0.5 MB) and a 40-page scan (95 MB).
 | Save the 40-page scan as PNG, 150 DPI (about 120 MB) | 6.5 s | 5.2 s | 23.0 s |
 | Open 20 scanned images (2480 × 3508, 6.6 MB each) | 7.6 s | 9.2 s | 11.4 s |
 | Save those 20 images as a PDF (147 MB) | 2.8 s | 1.2 s | 1.4 s |
+| Open a form with 600 fields | 1.2 s | 1.7 s | 2.4 s |
+| Save that form with 500 answers | 3.5 s | 5.1 s | 6.9 s |
+| Compare the text of two 500-page PDFs | 2.3 s | 4.2 s | 14.2 s |
+| Compare how one page pair looks (two different scans) | 0.8 s | 1.2 s | 1.0 s |
 
 Chromium's JavaScript memory use was about 550 MB after the merge. Phone layouts were tested with emulated screen sizes, not real phones.
 Low-memory devices weren't measured, so expect lower limits there.
@@ -161,6 +192,7 @@ The browser tests:
 - check keyboard reordering, phone-sized screens and reduced motion
 - for signatures, stamps, watermarks and page numbers, check that each mark in the exported file sits where the preview showed it, the right way up,
   on pages rotated 0/90/180/270° with and without a crop offset
+- for forms, check that each answer in the exported file sits inside the box the preview showed
 - test drawing with a finger only in Chromium, because Playwright sends multi-point touch only through Chromium's CDP.
   Placing marks by tapping is tested in all three browsers.
 
@@ -180,7 +212,8 @@ frontend/
   src/components/   file picker, page thumbnails, viewer, export panel, error display, placement editor
   src/lib/          PDF loading, export, page ranges, page model, undo/redo, file naming, ZIP,
                     placement geometry, mark export, image conversion,
-                    signature, stamp, watermark and header/footer helpers
+                    signature, stamp, watermark and header/footer helpers,
+                    form reading and saving, text and visual comparison
   e2e/              Playwright tests        scripts/  fixtures, pdf.js asset copy, perf runner
 ```
 
@@ -191,7 +224,7 @@ All versions are pinned exactly in `frontend/package-lock.json`.
 | Package | Version | License | Used for |
 | --- | --- | --- | --- |
 | pdfjs-dist | 6.5.438 | Apache-2.0 | Rendering and thumbnails (worker and data bundled locally) |
-| pdf-lib | 1.17.1 | MIT | Copying, rotating and saving pages; drawing signatures, stamps, watermarks and page numbers |
+| pdf-lib | 1.17.1 | MIT | Copying, rotating and saving pages; drawing signatures, stamps, watermarks and page numbers; filling forms |
 | @pdf-lib/fontkit | 1.1.1 | MIT | Embedding and subsetting fonts for all added text |
 | @expo-google-fonts/dancing-script, great-vibes, caveat | 0.4.2 / 0.4.1 / 0.4.2 | MIT (package), OFL-1.1 (fonts) | Typed-signature fonts |
 | @expo-google-fonts/inter | 0.4.3 | MIT (package), OFL-1.1 (font) | Stamp, watermark and page number font |
@@ -207,5 +240,5 @@ All versions are pinned exactly in `frontend/package-lock.json`.
 | vitest, @playwright/test | 5.1.2 / 1.66.0 | MIT / Apache-2.0 | Tests (dev only) |
 | @axe-core/playwright | 4.14.1 | MPL-2.0 | Accessibility scan (dev only) |
 
-pdf-lib has had no release since 2021. It covers everything Phase 1 needs. Review it again before Phase 4 (forms),
-where its form-handling limits matter.
+pdf-lib has had no release since 2021. Phase 4 reviewed its form handling: it gets grouped checkboxes, option values, `₱`, text sizes and
+flattening wrong in some files, so `src/lib/forms.ts` does those parts itself.

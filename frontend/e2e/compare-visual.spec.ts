@@ -1,10 +1,8 @@
-// Compare PDFs, visual view (Phase 4, Step 4). Unreleased: /__dev/compare.
+// Compare PDFs, visual view (Phase 4, Step 4). Released at /compare.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { degrees, PDFDocument, rgb, StandardFonts } from 'pdf-lib'
-import { expectNoUploads, fixture, previewToolsAvailable, watchNetwork } from './helpers'
-
-test.skip(!previewToolsAvailable, 'unreleased tool')
+import { expectNoUploads, fixture, watchNetwork } from './helpers'
 
 type Spec = { size?: [number, number]; rotate?: number; box?: boolean; amount?: string }
 async function pdf(...pages: Spec[]) {
@@ -26,7 +24,7 @@ const view = (page: Page) => page.getByRole('region', { name: 'Visual comparison
 const status = (page: Page) => view(page).getByRole('status')
 
 async function open(page: Page, a: Buffer, b: Buffer) {
-  await page.goto('/__dev/compare')
+  await page.goto('/compare')
   await put(page, 'Original', a)
   await put(page, 'Revised', b)
   await page.getByRole('radio', { name: /^Visual/ }).check()
@@ -99,7 +97,7 @@ test('different size or rotation is said, and pages are not stretched', async ({
 })
 
 test('scanned pages: from the text view to the visual view of the same page, and back', async ({ page }) => {
-  await page.goto('/__dev/compare')
+  await page.goto('/compare')
   await put(page, 'Original', fixture('scanned.pdf'))
   await put(page, 'Revised', fixture('scanned.pdf'))
   await page.getByRole('button', { name: /^Page 2/ }).click()

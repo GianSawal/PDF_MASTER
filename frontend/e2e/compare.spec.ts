@@ -1,10 +1,8 @@
-// Compare PDFs, text (Phase 4, Step 3). Unreleased: /__dev/compare.
+// Compare PDFs, text (Phase 4, Step 3). Released at /compare.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
-import { expectNoUploads, fixture, previewToolsAvailable, watchNetwork } from './helpers'
-
-test.skip(!previewToolsAvailable, 'unreleased tool')
+import { expectNoUploads, fixture, watchNetwork } from './helpers'
 
 /** One string per page; '\n' starts a new line. */
 async function pdf(...pages: string[]) {
@@ -24,7 +22,7 @@ const summary = (page: Page) => page.getByRole('region', { name: 'Summary' })
 const text = (page: Page) => page.getByRole('region', { name: /^Text of page/ })
 
 async function open(page: Page, a: Buffer, b: Buffer) {
-  await page.goto('/__dev/compare')
+  await page.goto('/compare')
   await put(page, 'Original', 'v1.pdf', a)
   await put(page, 'Revised', 'v2.pdf', b)
   await expect(summary(page)).toBeVisible({ timeout: 20_000 })
@@ -101,7 +99,7 @@ test('keyboard: step through the changes', async ({ page }) => {
 for (const [name, size] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 375, height: 740 }]] as const) {
   test(`${name}: no WCAG A/AA violations, no sideways scroll`, async ({ page }) => {
     await page.setViewportSize(size)
-    await page.goto('/__dev/compare')
+    await page.goto('/compare')
     await expect(slot(page, 'Original')).toBeVisible()
     expect(await scan(page), 'empty').toEqual([])
     await open(page, await pdf(...ORIGINAL), await pdf(...REVISED))

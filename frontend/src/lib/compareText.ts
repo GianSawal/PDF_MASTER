@@ -27,12 +27,21 @@ export type PageResult = {
   noText: ('original' | 'revised')[]
 }
 
-type Item = { str: string; hasEOL: boolean }
+type Item = { str: string; hasEOL: boolean; /** [a, b, c, d, x, y] */ transform?: number[]; width?: number }
+
+/** pdf.js adds no space between texts drawn separately (such as flattened form answers), so check where they are. */
+function apart(a: Item, b: Item) {
+  if (!a.transform || !b.transform || !a.str || !b.str) return false
+  const [p, q, , , x, y] = a.transform
+  const size = Math.hypot(p, q) || 1
+  const [endX, endY] = [x + ((a.width ?? 0) * p) / size, y + ((a.width ?? 0) * q) / size]
+  return Math.hypot(b.transform[4] - endX, b.transform[5] - endY) > size * 0.5 // more than a superscript's shift
+}
 
 /** Splits a page's text into words. Line breaks don't matter for the comparison, so reflowed text stays equal. */
 export function wordsOf(items: Item[]): Word[] {
   const text = items
-    .map((i) => i.str + (i.hasEOL ? '\n' : ''))
+    .map((item, i) => (i && apart(items[i - 1], item) ? ' ' : '') + item.str + (item.hasEOL ? '\n' : ''))
     .join('')
     .replace(/[\uFB00-\uFB06]/g, (c) => c.normalize('NFKC')) // ligatures, e.g. "ﬁ"
     .normalize('NFC')

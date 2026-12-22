@@ -227,9 +227,9 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 - [x] E2E: text, visual and scanned comparisons, unpaired pages, zero network, a11y, phone
 
 ### Step 5 · Tests, release, report
-- [ ] Large files timed (500-page compare, form with several hundred fields)
-- [ ] Chromium, Firefox, WebKit and the production build; keyboard and phone
-- [ ] Release Fill forms (Edit & Sign) and Compare; README; report
+- [x] Large files timed (500-page compare, form with several hundred fields)
+- [x] Chromium, Firefox, WebKit and the production build; keyboard and phone
+- [x] Release Fill forms (Edit & Sign) and Compare; README; report
 
 ## Phase 5 — Backend + OCR, Compress, Office to PDF
 - [ ] `backend/`: Django + DRF, Celery + Redis, MySQL for job records, Docker Compose
