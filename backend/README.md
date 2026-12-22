@@ -1,7 +1,7 @@
 # Backend
 
-Runs jobs that a browser can't do well. So far: lossless PDF compression. The app doesn't use it yet, and all current tools
-work without it.
+Runs jobs that a browser can't do well. So far: PDF compression, for the Compress tool (not released yet, at `/__dev/compress`).
+All other tools work without it. The app's dev and preview servers pass `/api` on to `127.0.0.1:8000`.
 
 ## Run it (Windows, for development)
 
@@ -33,8 +33,8 @@ CREATE DATABASE pdf_toolkit CHARACTER SET utf8mb4;
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/v1/info/` | Job kinds, size limit and how long files are kept |
-| `POST /api/v1/jobs/` | Uploads `file` with `kind=compress`. Needs an `Idempotency-Key` header (16–64 letters, digits or hyphens); repeating a key returns the same job |
+| `GET /api/v1/info/` | Job kinds, size limit, how long files are kept, and whether a worker is running |
+| `POST /api/v1/jobs/` | Uploads `file` with `kind=compress` (lossless) or `kind=shrink` (colour and grey pictures become 150 DPI JPEGs). Needs an `Idempotency-Key` header (16–64 letters, digits or hyphens); repeating a key returns the same job |
 | `GET /api/v1/jobs/` | This browser's latest 50 jobs |
 | `GET /api/v1/jobs/<id>/` | State and sizes |
 | `GET /api/v1/jobs/<id>/download/` | The result |

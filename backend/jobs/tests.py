@@ -65,7 +65,9 @@ class Base(TransactionTestCase):
 
 class Api(Base):
     def test_info_says_how_long_files_are_kept(self):
-        self.assertEqual(self.client.get('/api/v1/info/').json(), {'kinds': ['compress'], 'max_file_bytes': 200 * 1024 * 1024, 'retention_hours': 24})
+        self.assertEqual(self.client.get('/api/v1/info/').json(), {'kinds': ['compress', 'shrink'], 'max_file_bytes': 200 * 1024 * 1024, 'retention_hours': 24, 'worker': False})
+        services.beat()
+        self.assertTrue(self.client.get('/api/v1/info/').json()['worker'])
 
     def test_upload_compress_download_delete(self):
         data = pdf()
@@ -164,7 +166,56 @@ class Api(Base):
         self.assertNotIn(b'secret', r.content)
 
 
+def picture_pdf():
+    """A noisy 2400 × 3200 photo with transparency, a small icon, and a black-and-white scan, on an A4 page with text."""
+    import os
+
+    from PIL import Image
+
+    doc = pikepdf.new()
+    page = doc.add_blank_page(page_size=(595, 842))
+    noise = Image.frombytes('RGB', (600, 800), os.urandom(600 * 800 * 3)).resize((2400, 3200))
+    name = pikepdf.Name
+
+    def image(data, size, space, bits=8, **more):
+        return doc.make_stream(data, Type=name.XObject, Subtype=name.Image, Width=size[0], Height=size[1], ColorSpace=space, BitsPerComponent=bits, **more)
+
+    mask = image(os.urandom(300 * 400), (300, 400), name.DeviceGray)
+    page.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(
+        Photo=image(noise.tobytes(), noise.size, name.DeviceRGB, SMask=mask),
+        Icon=image(os.urandom(30 * 30 * 3), (30, 30), name.DeviceRGB),
+        Scan=image(os.urandom(2480 // 8 * 3508), (2480, 3508), name.DeviceGray, 1),
+    ))
+    page.Contents = doc.make_stream(b'q 595 0 0 842 0 0 cm /Photo Do /Icon Do /Scan Do Q BT (Text) Tj ET')
+    out = io.BytesIO()
+    doc.save(out)
+    return out.getvalue()
+
+
 class Worker(Base):
+    def test_smaller_file_reduces_only_photos(self):
+        data = picture_pdf()
+        self.queued(data=data, kind='shrink')
+        job = self.work()
+        self.assertEqual((job.state, job.message), (S.SUCCEEDED, ''))
+        self.assertLess(job.output_size, len(data) / 2)
+        with pikepdf.open(io.BytesIO(data)) as a, pikepdf.open(services.output_path(job)) as b:
+            before, after = a.pages[0].Resources.XObject, b.pages[0].Resources.XObject
+            self.assertEqual(max(after.Photo.Width, after.Photo.Height), round(842 / 72 * 150))
+            self.assertAlmostEqual(after.Photo.Width / after.Photo.Height, 0.75, places=2)
+            self.assertEqual(pikepdf.PdfImage(after.Photo).as_pil_image(apply_mask=False).mode, 'RGB')
+            for old, new in [(before.Icon, after.Icon), (before.Scan, after.Scan), (before.Photo.SMask, after.Photo.SMask)]:
+                self.assertEqual(old.read_bytes(), new.read_bytes())
+            self.assertEqual(a.pages[0].Contents.read_bytes(), b.pages[0].Contents.read_bytes())
+
+    def test_keep_quality_changes_no_picture(self):
+        data = picture_pdf()
+        self.queued(data=data)
+        job = self.work()
+        with pikepdf.open(io.BytesIO(data)) as a, pikepdf.open(services.output_path(job)) as b:
+            for name in ('/Photo', '/Icon', '/Scan'):
+                self.assertEqual(a.pages[0].Resources.XObject[name].read_bytes(), b.pages[0].Resources.XObject[name].read_bytes())
+
     def test_two_workers_never_take_the_same_job(self):
         jobs = {self.queued().id for _ in range(4)}
         taken, barrier = [], threading.Barrier(4)

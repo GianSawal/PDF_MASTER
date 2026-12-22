@@ -19,6 +19,7 @@ class Command(BaseCommand):
             while True:
                 try:
                     close_old_connections()
+                    services.beat()
                     if time.monotonic() - tidied > 30 or not tidied:
                         services.recover_stale()
                         services.cleanup()

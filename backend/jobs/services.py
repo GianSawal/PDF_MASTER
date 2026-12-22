@@ -2,6 +2,7 @@
 import logging
 import re
 import shutil
+import time
 import uuid
 from datetime import timedelta
 
@@ -113,6 +114,18 @@ def discard(job):
 # --- For the worker ---
 
 
+def beat():
+    """Lets the app say that no worker is running, instead of waiting forever."""
+    (settings.DATA_DIR / 'worker-alive').touch()
+
+
+def worker_alive():
+    try:
+        return time.time() - (settings.DATA_DIR / 'worker-alive').stat().st_mtime < 15
+    except FileNotFoundError:
+        return False
+
+
 def claim():
     """Takes the oldest waiting job. SKIP LOCKED lets several workers run without taking the same one."""
     with transaction.atomic():
@@ -133,6 +146,7 @@ def mine(job):
 
 def keep_going(job):
     """Heartbeat. False when the job was cancelled or given to another worker."""
+    beat()
     return mine(job).filter(cancel_requested=False).update(heartbeat_at=timezone.now()) == 1
 
 

@@ -27,7 +27,7 @@ class Info(Private):
     """Shown to people before they upload anything."""
 
     def get(self, request):
-        return Response({'kinds': Job.Kind.values, 'max_file_bytes': settings.MAX_FILE_BYTES, 'retention_hours': settings.RETENTION_HOURS})
+        return Response({'kinds': Job.Kind.values, 'max_file_bytes': settings.MAX_FILE_BYTES, 'retention_hours': settings.RETENTION_HOURS, 'worker': services.worker_alive()})
 
 
 class Jobs(Private):
@@ -70,4 +70,4 @@ class Download(Private):
             file = open(path, 'rb')
         except FileNotFoundError:  # deleted a moment ago
             raise services.gone() from None
-        return FileResponse(file, as_attachment=True, filename=f'{PurePath(job.input_name).stem}_{job.kind}ed.pdf', content_type='application/pdf')
+        return FileResponse(file, as_attachment=True, filename=f'{PurePath(job.input_name).stem}_compressed.pdf', content_type='application/pdf')

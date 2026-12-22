@@ -126,6 +126,16 @@ export const TOOLS: Tool[] = [
     icon: 'M4 3h10v13H4zM9 16v5h11V9h-6M9 20l4-4 3 3 2-2 2 2',
     Component: lazy(() => import('./pdf-images/PdfImagesTool')),
   },
+  {
+    slug: 'compress',
+    name: 'Compress PDF',
+    description: 'Make a PDF smaller, with or without lowering picture quality.',
+    keywords: 'compress reduce size smaller shrink optimize email',
+    group: 'Optimize & Secure',
+    released: false,
+    icon: 'M12 3v6M9 6l3 3 3-3M12 21v-6M9 18l3-3 3 3M4 12h16',
+    Component: lazy(() => import('./compress/CompressTool')),
+  },
 ]
 
 /** Development only: unreleased tools are reachable at /__dev/<slug> for testing, never listed. */

@@ -237,7 +237,7 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 - [x] Database: local MySQL 8.0, its own `pdf_toolkit` database — chosen by the user 2026-12-22
 - [x] Django 5.2 LTS instead of 6.1, which needs MySQL 8.4
 - [x] Job queue in MySQL instead of Celery + Redis: Redis isn't installed and Celery doesn't officially support Windows
-- [ ] Lossy compression (smaller pictures): needed for real savings on scans; lossless saved 2–4% on the test files
+- [x] Two compression options: "Keep quality" (default) and "Smaller file" (150 DPI JPEG pictures; 72% smaller on the 95 MB test scan, against 4%)
 - [x] Where it runs: only on the user's own computer, for one person — chosen by the user 2026-12-22. Reachable from this computer only
 
 ### Step 1 · Job system
@@ -250,9 +250,10 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 - [x] Tests: ownership, expiry, cancellation, duplicate requests, several workers
 
 ### Step 2 · Compress tool in the app
-- [ ] Say before processing that the file is copied to the local service on this computer, and how long it is kept
-- [ ] Upload progress, waiting, cancel, download, delete now; size before and after; clear message when the server is off
-- [ ] E2E, a11y, keyboard, phone; the browser-only tools still send nothing
+- [x] Say before processing that the file is copied to the local service on this computer, and how long it is kept
+- [x] Progress, cancel, download; the service's copy is deleted as soon as the result arrives; size before and after; clear message when the service or its worker is off
+- [x] E2E in 3 browsers (simulated service, plus the real one when it is running), a11y, keyboard, phone; the browser-only tools still send nothing
+- Tool is registered unreleased; reachable only at `/__dev/compress` until Step 5
 
 ### Step 3 · OCR (needs Tesseract)
 - [ ] OCRmyPDF + Tesseract: ranges, English (+ Filipino if tested), skip pages with text

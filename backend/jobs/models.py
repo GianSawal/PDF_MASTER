@@ -13,7 +13,8 @@ class Job(models.Model):
         EXPIRED = 'expired'
 
     class Kind(models.TextChoices):
-        COMPRESS = 'compress'
+        COMPRESS = 'compress'  # lossless
+        SHRINK = 'shrink'  # lower picture quality
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.CharField(max_length=64)  # SHA-256 of the browser's cookie
