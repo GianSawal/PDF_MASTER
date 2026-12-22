@@ -1,5 +1,5 @@
 import { Zip, ZipDeflate } from 'fflate'
-import type { PDFDocumentProxy } from 'pdfjs-dist'
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 
 export type ImageFormat = 'png' | 'jpeg'
 export type ImageOptions = { format: ImageFormat; dpi: number; /** JPEG only, 1–100 */ quality: number }
@@ -7,13 +7,13 @@ export type Size = { width: number; height: number }
 
 /** Largest image made from one page. Phone browsers fail above about 16.7 megapixels. */
 export const MAX_PIXELS = 16_000_000
-const MAX_SIDE = 16_384
+export const MAX_CANVAS_SIDE = 16_384
 /** Stop before the download gets too big for the browser to hold. */
 export const MAX_TOTAL_BYTES = 1024 ** 3
 
 /** Pixel size of a page (given in points) at the chosen DPI, lowered only if the page would exceed the limits. */
 export function imageSizeFor(page: Size, dpi: number): Size & { dpi: number; reduced: boolean } {
-  const limit = 72 * Math.min(Math.sqrt(MAX_PIXELS / (page.width * page.height)), MAX_SIDE / Math.max(page.width, page.height))
+  const limit = 72 * Math.min(Math.sqrt(MAX_PIXELS / (page.width * page.height)), MAX_CANVAS_SIDE / Math.max(page.width, page.height))
   const used = Math.min(dpi, limit)
   const px = (pt: number) => Math.max(1, Math.round((pt * used) / 72))
   return { width: px(page.width), height: px(page.height), dpi: used, reduced: used < dpi }
@@ -67,29 +67,37 @@ export function zipWriter() {
   }
 }
 
-/** Renders one page (0-based index) at its exact pixel size, as displayed: crop box and rotation applied. */
+/** Draws a page on a new white canvas of exactly this pixel size, as displayed: crop box and rotation applied. */
+export async function pageCanvas(page: PDFPageProxy, size: Size, scale: number, signal: AbortSignal): Promise<HTMLCanvasElement> {
+  const canvas = document.createElement('canvas')
+  ;[canvas.width, canvas.height] = [size.width, size.height]
+  const task = page.render({ canvas, viewport: page.getViewport({ scale }), background: '#fff' })
+  const cancel = () => task.cancel()
+  signal.addEventListener('abort', cancel)
+  try {
+    if (signal.aborted) cancel()
+    await task.promise
+    return canvas
+  } catch (e) {
+    canvas.width = canvas.height = 0 // frees the bitmap now instead of at garbage collection
+    throw e
+  } finally {
+    signal.removeEventListener('abort', cancel)
+    page.cleanup()
+  }
+}
+
+/** One page (0-based index) as an image file. */
 async function pageToImage(pdf: PDFDocumentProxy, index: number, o: ImageOptions, signal: AbortSignal): Promise<Blob> {
   const page = await pdf.getPage(index + 1)
-  const base = page.getViewport({ scale: 1 })
-  const size = imageSizeFor(base, o.dpi)
-  const canvas = document.createElement('canvas')
+  const size = imageSizeFor(page.getViewport({ scale: 1 }), o.dpi)
+  const canvas = await pageCanvas(page, size, size.dpi / 72, signal)
   try {
-    ;[canvas.width, canvas.height] = [size.width, size.height]
-    const task = page.render({ canvas, viewport: page.getViewport({ scale: size.dpi / 72 }), background: '#fff' })
-    const cancel = () => task.cancel()
-    signal.addEventListener('abort', cancel)
-    try {
-      if (signal.aborted) cancel()
-      await task.promise
-    } finally {
-      signal.removeEventListener('abort', cancel)
-    }
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, `image/${o.format}`, o.quality / 100))
     if (!blob) throw new Error(`Page ${index + 1} couldn't be saved as an image. Try a lower resolution.`)
     return blob
   } finally {
-    canvas.width = canvas.height = 0 // frees the bitmap now instead of at garbage collection
-    page.cleanup()
+    canvas.width = canvas.height = 0
   }
 }
 

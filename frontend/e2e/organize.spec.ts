@@ -124,7 +124,7 @@ test('preview follows rotation and the tray works on a phone', async ({ page }) 
   await page.getByRole('button', { name: '↻ Rotate right' }).click()
   await expect.poll(async () => {
     const b = await canvas.boundingBox()
-    return b!.width > b!.height
+    return b && b.width > b.height // null while the canvas is being replaced
   }).toBe(before!.width < before!.height)
 
   await page.getByRole('button', { name: 'Hide' }).click()

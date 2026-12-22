@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Choice } from '../../components/Choice'
 import { FilePicker } from '../../components/FilePicker'
 import { SourceError } from '../../components/SourceError'
 import { comparePdfs, type PageResult } from '../../lib/compareText'
@@ -6,7 +7,12 @@ import type { PdfSource } from '../../lib/loadPdf'
 import { formatBytes } from '../../lib/names'
 import { formatRanges } from '../../lib/ranges'
 import { useSources } from '../../lib/useSources'
+import { VisualView } from './VisualView'
 
+const VIEWS = [
+  { id: 'text' as const, label: 'Text: words added and removed' },
+  { id: 'visual' as const, label: 'Visual: how the pages look' },
+]
 const NAMES = { original: 'Original', revised: 'Revised' }
 const count = (n: number, one: string) => `${n.toLocaleString('en')} ${one}${n === 1 ? '' : 's'}`
 
@@ -32,7 +38,7 @@ export default function CompareTool() {
         <Slot title="Revised" help="The later version" state={slots[1]} />
       </div>
       <p className="text-sm text-slate-600">
-        Compares the words on page 1 with page 1, page 2 with page 2, and so on. Fonts, layout and pictures are not compared. Scanned pages have no text to compare, so check those by eye.
+        Page 1 is compared with page 1, page 2 with page 2, and so on. The text view compares words only. Use the visual view for fonts, layout, pictures and scanned pages.
       </p>
       {original && revised && <Results key={`${original.id}|${revised.id}`} original={original} revised={revised} />}
     </div>
@@ -70,6 +76,27 @@ function Slot({ title, help, state }: { title: string; help: string; state: Retu
 }
 
 function Results({ original, revised }: { original: PdfSource; revised: PdfSource }) {
+  const [view, setView] = useState<'text' | 'visual'>('text')
+  const [page, setPage] = useState<number | null>(null) // shared, so switching views stays on the page
+  const showPage = (p: number) => {
+    setPage(p)
+    setView('visual')
+  }
+  return (
+    <>
+      <Choice legend="Compare by" name="view" choices={VIEWS} value={view} onChange={setView} />
+      {/* Hidden, not removed: the text comparison goes on and is kept. */}
+      <div hidden={view !== 'text'} className="flex flex-col gap-6 [&[hidden]]:hidden">
+        <TextView original={original} revised={revised} page={page} onPage={setPage} onVisual={showPage} />
+      </div>
+      {view === 'visual' && <VisualView original={original} revised={revised} page={page ?? 0} onPage={setPage} />}
+    </>
+  )
+}
+
+type Shared = { page: number | null; onPage: (p: number) => void; /** Opens a page in the visual view. */ onVisual: (p: number) => void }
+
+function TextView({ original, revised, ...shared }: { original: PdfSource; revised: PdfSource } & Shared) {
   const [results, setResults] = useState<PageResult[] | 'error' | null>(null)
   const [done, setDone] = useState(0)
   const total = Math.max(original.pageCount, revised.pageCount)
@@ -100,24 +127,26 @@ function Results({ original, revised }: { original: PdfSource; revised: PdfSourc
       </div>
     )
   }
-  return <Report results={results} />
+  return <Report results={results} {...shared} />
 }
 
 function pageNote(r: PageResult): string | null {
   if (r.side !== 'both') return `Only the ${NAMES[r.side]} has this page, so there is nothing to compare it with.${r.noText.length ? ' It has no text.' : ''}`
-  if (r.noText.length === 2) return 'Neither file has text on this page. It is blank or scanned, so check it by eye.'
+  if (r.noText.length === 2) return 'Neither file has text on this page. It is blank or scanned.'
   if (r.noText.length) return `The ${NAMES[r.noText[0]]} has no text on this page. If it is a scan, the words can't be compared.`
   return null
 }
 
 const pageLabel = (r: PageResult) => (r.side !== 'both' ? `Only in ${NAMES[r.side]}` : r.changes ? count(r.changes, 'change') : 'No text')
 
-function Report({ results }: { results: PageResult[] }) {
+function Report({ results, onPage, onVisual, ...shared }: { results: PageResult[] } & Shared) {
   // Pages worth a look: changed, in one file only, or without text.
   const listed = useMemo(() => results.filter((r) => r.changes || r.side !== 'both' || r.noText.length), [results])
   const changes = useMemo(() => results.flatMap((r) => Array.from({ length: r.changes }, (_, i) => ({ page: r.page, i }))), [results])
-  const [page, setPage] = useState(listed[0]?.page ?? 0)
-  const [at, setAt] = useState(() => (listed[0]?.changes ? 0 : -1)) // index in `changes`; -1: none chosen
+  const page = shared.page ?? listed[0]?.page ?? 0
+  const [chosen, setAt] = useState(0)
+  // Index in `changes`: the chosen one if it is on this page, else the page's first; -1: the page has none.
+  const at = changes[chosen]?.page === page ? chosen : changes.findIndex((c) => c.page === page)
   const box = useRef<HTMLDivElement>(null)
 
   const moved = useRef(false) // the user chose a change or page; until then the window stays put
@@ -134,11 +163,11 @@ function Report({ results }: { results: PageResult[] }) {
   const go = (i: number) => {
     moved.current = true
     setAt(i)
-    setPage(changes[i].page)
+    onPage(changes[i].page)
   }
   const openPage = (p: number) => {
     moved.current = true
-    setPage(p)
+    onPage(p)
     setAt(changes.findIndex((c) => c.page === p))
   }
   // From a page without changes, continue with the nearest change before or after it.
@@ -175,7 +204,7 @@ function Report({ results }: { results: PageResult[] }) {
                 Not compared: {pages(extra)}, only in the {NAMES[extra[0].side as 'original' | 'revised']}. If a page was inserted or removed earlier in the file, every page after it is compared with the wrong page.
               </li>
             )}
-            {noText.length > 0 && <li>No text in one or both files: {pages(noText)}. Blank or scanned pages need a check by eye.</li>}
+            {noText.length > 0 && <li>No text in one or both files: {pages(noText)}. Use the visual view for scanned pages.</li>}
           </ul>
         )}
       </section>
@@ -227,6 +256,10 @@ function Report({ results }: { results: PageResult[] }) {
               </span>
             </p>
             {note && <p className="mx-4 mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{note}</p>}
+            {!note && !r.changes && <p className="mx-4 mt-3 text-sm text-slate-700">The words on this page are the same in both files.</p>}
+            <button type="button" onClick={() => onVisual(page)} className="mx-4 mt-3 text-sm font-medium text-accent underline">
+              See page {page + 1} in the visual view
+            </button>
             <div ref={box} tabIndex={0} role="region" aria-label={`Text of page ${page + 1}`} className="relative max-h-[60vh] overflow-y-auto px-4 py-3 leading-7 break-words whitespace-pre-line text-slate-800">
               {r.segments.map((s, i) => {
                 if (s.kind === 'same') return <span key={i}>{s.text} </span>

@@ -49,7 +49,7 @@ export const TOOLS: Tool[] = [
   {
     slug: 'compare',
     name: 'Compare PDFs',
-    description: 'See which words were added or removed between two versions of a PDF.',
+    description: 'See what changed between two versions of a PDF: words, or how the pages look.',
     keywords: 'compare difference diff changes revision version original revised',
     group: 'Pages',
     released: false,

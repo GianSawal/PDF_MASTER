@@ -220,11 +220,11 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 - Tool is registered unreleased; reachable only at `/__dev/compare` until Step 5
 
 ### Step 4 · Compare: visual
-- [ ] Synced side-by-side view: same page, zoom and scroll position
-- [ ] Separate visual difference view: changed areas highlighted on the page; small rendering differences ignored by a tolerance
-- [ ] Different page sizes or rotation: say so, and don't stretch one page to fit the other
-- [ ] One page pair rendered at a time; cancel; memory limits as in PDF to images
-- [ ] E2E: text, visual and scanned comparisons, unpaired pages, zero network, a11y, phone
+- [x] Synced side-by-side view: same page, zoom and scroll position
+- [x] Separate visual difference view: changed areas highlighted on the page; small rendering differences ignored by a tolerance
+- [x] Different page sizes or rotation: say so, and don't stretch one page to fit the other
+- [x] One page pair rendered at a time; cancel; memory limits as in PDF to images
+- [x] E2E: text, visual and scanned comparisons, unpaired pages, zero network, a11y, phone
 
 ### Step 5 · Tests, release, report
 - [ ] Large files timed (500-page compare, form with several hundred fields)
