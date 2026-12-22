@@ -1,9 +1,8 @@
 # Backend
 
-Runs jobs that a browser can't do well. So far: PDF compression, for the Compress tool (not released yet, at `/__dev/compress`).
-All other tools work without it. The app's dev and preview servers pass `/api` on to `127.0.0.1:8000`.
+Runs jobs that a browser can't do well. So far: PDF compression, for the Compress tool. All other tools work without it.
 
-## Run it (Windows, for development)
+## Setup (Windows, once)
 
 Requires Python 3.14 and MySQL 8.0 or newer.
 
@@ -20,6 +19,16 @@ Make a secret key with `python -c "import secrets; print(secrets.token_urlsafe(5
 CREATE DATABASE pdf_toolkit CHARACTER SET utf8mb4;
 ```
 
+Then double-click **Start PDF Toolkit.cmd** in the main folder. It runs `start.py`, which:
+
+- builds the app if its source changed, and updates the database tables
+- serves the app and the API with waitress at `http://127.0.0.1:8321`, reachable from this computer only
+- runs the worker, and restarts it if it stops by itself. Closing the window stops everything
+
+If MySQL is off, it keeps trying, and the other tools work meanwhile. If port 8321 is taken, run `.venv\Scripts\python start.py --port 8400`.
+
+## Development
+
 ```powershell
 .venv\Scripts\python manage.py migrate
 .venv\Scripts\python manage.py runserver     # terminal 1: the API, http://localhost:8000/api/v1/info/
@@ -27,7 +36,7 @@ CREATE DATABASE pdf_toolkit CHARACTER SET utf8mb4;
 .venv\Scripts\python manage.py test          # uses a temporary test_pdf_toolkit database
 ```
 
-`runserver` is for development only.
+`runserver` is for development only. The app's dev and preview servers pass `/api` on to it at `127.0.0.1:8000`.
 
 ## API
 
@@ -52,4 +61,4 @@ Errors look like `{"error": {"code": "too_large", "message": "..."}}`.
 - **Not yet suitable for the open internet or shared office use.** The processing step is not fully sandboxed: on Windows it runs as the same user,
   with network access. Use a MySQL user limited to `pdf_toolkit` rather than `root`.
 
-mysqlclient is licensed under GPL-2.0-or-later. The other packages are BSD-3-Clause or MPL-2.0.
+mysqlclient is licensed under GPL-2.0-or-later. waitress is ZPL-2.1. The other packages are BSD-3-Clause or MPL-2.0.

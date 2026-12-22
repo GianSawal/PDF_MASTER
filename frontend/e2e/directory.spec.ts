@@ -5,11 +5,10 @@ test('directory lists every released tool and search filters them', async ({ pag
   await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Edit & Sign' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Convert' })).toBeVisible()
-  for (const name of ['Merge PDFs', 'Split PDF', 'Organize pages', 'Add signature', 'Add stamp', 'Add watermark', 'Page numbers', 'Images to PDF', 'PDF to images', 'Compare PDFs', 'Fill forms']) {
+  for (const name of ['Merge PDFs', 'Split PDF', 'Organize pages', 'Add signature', 'Add stamp', 'Add watermark', 'Page numbers', 'Images to PDF', 'PDF to images', 'Compare PDFs', 'Fill forms', 'Compress PDF']) {
     await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible()
   }
-  // Groups with no released tools are hidden
-  await expect(page.getByRole('heading', { name: 'Optimize & Secure' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Optimize & Secure' })).toBeVisible()
 
   await page.getByLabel('Find a tool').fill('rotate')
   await expect(page.getByRole('link', { name: /Organize pages/ })).toBeVisible()
@@ -23,7 +22,7 @@ test('directory lists every released tool and search filters them', async ({ pag
   await expect(page.getByText(/No tools match/)).toBeVisible()
 })
 
-for (const [slug, name] of [['merge', 'Merge PDFs'], ['split', 'Split PDF'], ['organize', 'Organize pages'], ['sign', 'Add signature'], ['stamp', 'Add stamp'], ['watermark', 'Add watermark'], ['page-numbers', 'Page numbers'], ['images-to-pdf', 'Images to PDF'], ['pdf-to-images', 'PDF to images'], ['compare', 'Compare PDFs'], ['fill-forms', 'Fill forms']]) {
+for (const [slug, name] of [['merge', 'Merge PDFs'], ['split', 'Split PDF'], ['organize', 'Organize pages'], ['sign', 'Add signature'], ['stamp', 'Add stamp'], ['watermark', 'Add watermark'], ['page-numbers', 'Page numbers'], ['images-to-pdf', 'Images to PDF'], ['pdf-to-images', 'PDF to images'], ['compare', 'Compare PDFs'], ['fill-forms', 'Fill forms'], ['compress', 'Compress PDF']]) {
   test(`/${slug} has a direct URL`, async ({ page }) => {
     await page.goto(`/${slug}`)
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
@@ -33,7 +32,7 @@ for (const [slug, name] of [['merge', 'Merge PDFs'], ['split', 'Split PDF'], ['o
 }
 
 test('unknown route shows not found', async ({ page }) => {
-  await page.goto('/compress')
+  await page.goto('/no-such-tool')
   await expect(page.getByRole('heading', { name: 'Tool not found' })).toBeVisible()
 })
 

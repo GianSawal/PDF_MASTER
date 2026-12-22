@@ -253,7 +253,7 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 - [x] Say before processing that the file is copied to the local service on this computer, and how long it is kept
 - [x] Progress, cancel, download; the service's copy is deleted as soon as the result arrives; size before and after; clear message when the service or its worker is off
 - [x] E2E in 3 browsers (simulated service, plus the real one when it is running), a11y, keyboard, phone; the browser-only tools still send nothing
-- Tool is registered unreleased; reachable only at `/__dev/compress` until Step 5
+- Released with Step 5
 
 ### Step 3 · OCR (needs Tesseract)
 - [ ] OCRmyPDF + Tesseract: ranges, English (+ Filipino if tested), skip pages with text
@@ -262,9 +262,9 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 - [ ] Headless LibreOffice: DOCX/XLSX/PPTX; per-job profile; macros + external refs off
 
 ### Step 5 · Everyday use on this computer
-- [ ] One double-click starts the app, the API and the worker, and stops them together
-- [ ] Listens on this computer only (127.0.0.1); production web server instead of `runserver`
-- [ ] Tests on that setup + report
+- [x] One double-click starts the app, the API and the worker, and stops them together
+- [x] Listens on this computer only (127.0.0.1); production web server instead of `runserver`
+- [x] Tests on that setup + report
 
 ### Later, only if others will use it
 - [ ] HTTPS, isolated workers (containers, no network), a MySQL user limited to `pdf_toolkit`

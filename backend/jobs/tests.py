@@ -192,6 +192,50 @@ def picture_pdf():
     return out.getvalue()
 
 
+class App(Base):
+    def setUp(self):
+        super().setUp()
+        for name, text in {'index.html': 'the app', 'favicon.svg': '<svg/>', 'assets/a.js': '1', 'assets/w.mjs': '1', 'pdfjs/x.wasm': '1'}.items():
+            (self.dir / 'dist' / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.dir / 'dist' / name).write_text(text)
+        (self.dir / 'secret.txt').write_text('private')
+        change = override_settings(APP_DIR=self.dir / 'dist')
+        change.enable()
+        self.addCleanup(change.disable)
+
+    def get(self, path, **kw):
+        r = self.client.get(path, **kw)
+        return r, b''.join(r.streaming_content) if r.streaming else r.content
+
+    def test_pages_and_files(self):
+        for path in ('/', '/merge', '/apiary', '/a/b'):
+            r, text = self.get(path)
+            self.assertEqual((r.status_code, text, r['Cache-Control']), (200, b'the app', 'no-cache'), path)
+            self.assertIn('text/html', r['Content-Type'])
+        for path, kind in {'/assets/a.js': 'text/javascript', '/assets/w.mjs': 'text/javascript', '/pdfjs/x.wasm': 'application/wasm', '/favicon.svg': 'image/svg+xml'}.items():
+            r, _ = self.get(path)
+            self.assertEqual((r.status_code, r['Content-Type'].split(';')[0]), (200, kind), path)
+        self.assertIn('immutable', self.get('/assets/a.js')[0]['Cache-Control'])
+
+    def test_missing_files_and_api_addresses_are_not_the_app(self):
+        for path in ('/assets/old.js', '/pdfjs/none', '/api', '/api/', '/api/v1/none/'):
+            self.assertError(self.client.get(path), 404, 'not_found')
+        self.assertEqual(self.client.post('/merge').status_code, 405)
+
+    def test_nothing_outside_the_app_folder(self):
+        for path in ('/../secret.txt', '/%2e%2e/secret.txt', '/..%5csecret.txt', '/assets/../../secret.txt'):
+            self.assertNotIn(b'private', self.get(path)[1], path)
+
+    def test_other_host_names_are_refused(self):
+        for path in ('/', '/api/v1/info/'):
+            self.assertEqual(self.client.get(path, headers={'Host': 'evil.example'}).status_code, 400)
+            self.assertEqual(self.get(path, headers={'Host': '127.0.0.1:8321'})[0].status_code, 200)
+
+    def test_not_built_yet(self):
+        (self.dir / 'dist' / 'index.html').unlink()
+        self.assertEqual(self.client.get('/').status_code, 503)
+
+
 class Worker(Base):
     def test_smaller_file_reduces_only_photos(self):
         data = picture_pdf()

@@ -5,7 +5,7 @@ export type ServiceInfo = { kinds: string[]; max_file_bytes: number; retention_h
 type Job = { id: string; state: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'expired'; message: string; input_size: number; output_size: number | null }
 
 const STOPPED = 'The local service stopped answering. Check that it is still running, then try again.'
-const NO_WORKER = 'The local service is running, but its worker is not. Start the worker, then try again.'
+const NO_WORKER = 'Compressing isn’t ready on this computer. MySQL may not be running. Try again in a moment.'
 
 /** Null when the service isn't running. */
 export async function serviceInfo(): Promise<ServiceInfo | null> {

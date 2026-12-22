@@ -1,11 +1,9 @@
-// Compress PDF (Phase 5, Step 2). Unreleased: /__dev/compress.
-// Most tests simulate the local service; "real service" runs only when backend/ is running on port 8000.
+// Compress PDF (Phase 5, Step 2).
+// Most tests simulate the local service; "real service" runs only when backend/ is running.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
-import { addBytes, addFixtures, download, fixture, inspect, previewToolsAvailable } from './helpers'
-
-test.skip(!previewToolsAvailable, 'unreleased tool')
+import { addBytes, addFixtures, download, fixture, inspect } from './helpers'
 
 const ACTION = 'Compress and download'
 const INFO = { kinds: ['compress', 'shrink'], max_file_bytes: 200 * 1024 * 1024, retention_hours: 24, worker: true }
@@ -36,7 +34,7 @@ async function service(page: Page, { info = INFO as object | null, steps = [{ st
 }
 
 async function open(page: Page, file = 'memo-3-pages.pdf') {
-  await page.goto('/__dev/compress')
+  await page.goto('/compress')
   await addFixtures(page, file)
   await expect(page.getByRole('button', { name: ACTION })).toBeEnabled()
 }
@@ -61,13 +59,13 @@ test('says where the file goes, sends nothing before the click, shows sizes, del
 
 test('service off, worker off, then on', async ({ page }) => {
   const s = await service(page, { info: null })
-  await page.goto('/__dev/compress')
+  await page.goto('/compress')
   await expect(page.getByRole('alert')).toContainText('isn’t running')
   await expect(page.locator('input[type=file]')).toHaveCount(0)
   expect(await scan(page)).toEqual([])
   s.info = { ...INFO, worker: false }
   await page.getByRole('button', { name: 'Check again' }).click()
-  await expect(page.getByRole('alert')).toContainText('its worker is not')
+  await expect(page.getByRole('alert')).toContainText('isn’t ready')
   s.info = INFO
   await page.getByRole('button', { name: 'Check again' }).click()
   await expect(page.getByRole('button', { name: 'Choose a PDF file' })).toBeVisible()
@@ -78,7 +76,7 @@ test('worker stops while the job waits: says so instead of waiting forever, and 
   await open(page)
   s.info = { ...INFO, worker: false }
   await page.getByRole('button', { name: ACTION }).click()
-  await expect(page.getByRole('alert')).toContainText('its worker is not', { timeout: 15_000 })
+  await expect(page.getByRole('alert')).toContainText('isn’t ready', { timeout: 15_000 })
   await expect.poll(() => s.calls).toContain('DELETE')
 })
 
@@ -135,7 +133,7 @@ test('real service: both options, then nothing is left on it', async ({ page, re
   test.setTimeout(90_000)
   // The page's picture is noise, like scanner grain
   const doc = await PDFDocument.load(fixture('scanned.pdf'))
-  await page.goto('/__dev/compress')
+  await page.goto('/compress')
   await addBytes(page, 'Memo ñ ₱.pdf', await doc.save())
   for (const kind of ['Keep quality', 'Smaller file']) {
     await page.getByRole('radio', { name: kind }).check()

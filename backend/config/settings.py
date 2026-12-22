@@ -26,7 +26,12 @@ HTTPS = os.environ.get('HTTPS') == '1'
 ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
 INSTALLED_APPS = ['rest_framework', 'jobs']
-MIDDLEWARE = ['django.middleware.security.SecurityMiddleware', 'django.middleware.clickjacking.XFrameOptionsMiddleware']
+MIDDLEWARE = [
+    'django.middleware.security.SecurityMiddleware',
+    'django.middleware.common.CommonMiddleware',  # refuses hosts outside ALLOWED_HOSTS, so another website can't pose as this one
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
+APPEND_SLASH = False
 ROOT_URLCONF = 'config.urls'
 WSGI_APPLICATION = 'config.wsgi.application'
 SECURE_REFERRER_POLICY = 'no-referrer'
@@ -55,6 +60,8 @@ REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'jobs.errors.handler',
     'DEFAULT_THROTTLE_RATES': {'upload': '30/min'},
 }
+
+APP_DIR = BASE_DIR.parent / 'frontend' / 'dist'  # the built app; served by config/urls.py
 
 # Files: outside any folder a web server serves
 DATA_DIR = Path(os.environ.get('DATA_DIR') or BASE_DIR / 'data')

@@ -25,8 +25,11 @@ export default function CompressTool() {
   if (!info?.worker) {
     return (
       <div role="alert" className="max-w-xl rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900">
-        <p className="font-medium">{info ? 'The local service is running, but its worker is not.' : 'The local service isn’t running.'}</p>
-        <p className="mt-1 text-sm">Compressing needs a small service on this computer. Start it, then check again. The other tools work without it.</p>
+        <p className="font-medium">{info ? 'Compressing isn’t ready yet.' : 'The local service isn’t running.'}</p>
+        <p className="mt-1 text-sm">{info
+            ? 'It may still be starting, or MySQL isn’t running on this computer. Wait a moment, then check again.'
+            : 'Double-click “Start PDF Toolkit” in the toolkit’s folder and keep its window open, then check again.'}{' '}
+          The other tools work without it.</p>
         <button type="button" onClick={check} className="mt-3 rounded-lg border border-amber-400 bg-white px-4 py-2 text-sm font-medium hover:bg-amber-100">
           Check again
         </button>
