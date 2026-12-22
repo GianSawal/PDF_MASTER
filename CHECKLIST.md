@@ -188,20 +188,20 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 ## Phase 4 — Forms and compare (browser-only)
 
 ### Decisions to confirm (defaults in brackets)
-- [ ] Forms, output names: [`<file>_filled.pdf` (still editable) and `<file>_filled-flattened.pdf` (fields become plain page content)]
-- [ ] Forms, empty required fields: [warn and list them, but allow the download, so a half-finished form can be saved]
-- [ ] Forms, digitally signed PDFs: [warn that filling breaks the signature, then allow it, as in Add signature]
-- [ ] Compare, page pairing: [page 1 with page 1, and so on; extra pages flagged as unpaired. An inserted page shifts every later pair, and the tool says so]
-- [ ] Compare, results: [on screen only; no downloadable report in this phase]
-- [ ] New dependency for text differences: [`diff` (jsdiff) 9.0.0, BSD-3-Clause, no dependencies]
+- [x] Forms, output names: [`<file>_filled.pdf` (still editable) and `<file>_filled-flattened.pdf` (fields become plain page content)] — confirmed 2026-12-22
+- [x] Forms, empty required fields: [warn and list them, but allow the download, so a half-finished form can be saved] — confirmed 2026-12-22
+- [x] Forms, digitally signed PDFs: [warn that filling breaks the signature, then allow it, as in Add signature] — confirmed 2026-12-22
+- [x] Compare, page pairing: [page 1 with page 1, and so on; extra pages flagged as unpaired. An inserted page shifts every later pair, and the tool says so] — confirmed 2026-12-22
+- [x] Compare, results: [on screen only; no downloadable report in this phase] — confirmed 2026-12-22
+- [x] New dependency for text differences: [`diff` (jsdiff) 9.0.0, BSD-3-Clause, no dependencies] — confirmed 2026-12-22
 
 ### Step 1 · Form reading and saving (shared logic)
-- [ ] List fields with type, page, position, value, options, required, read-only and maximum length
-- [ ] Detect XFA before pdf-lib's `getForm()` is called: it silently deletes XFA data. Refuse XFA-only forms with a clear message; warn on hybrid forms
-- [ ] Clear messages for PDFs with no fields and for unsupported fields (signature, button, file); say that form scripts and automatic calculations don't run
-- [ ] Write values with an embedded font: the default form font fails on `₱`. Refuse characters the font can't show
-- [ ] Fixtures: text, multi-line, checkbox, radio, dropdown, list, required, read-only, max length, rotated and cropped pages, XFA, no fields
-- [ ] Unit tests: every field type survives save and reopen in pdf.js, `ñ` and `₱`, flattened copy has no fields left
+- [x] List fields with type, page, position, value, options, required, read-only and maximum length
+- [x] Detect XFA before pdf-lib's `getForm()` is called: it silently deletes XFA data. Refuse XFA-only forms with a clear message; warn on hybrid forms
+- [x] Clear messages for PDFs with no fields and for unsupported fields (signature, button, file); say that form scripts and automatic calculations don't run
+- [x] Write values with an embedded font: the default form font fails on `₱`. Refuse characters the font can't show
+- [x] Fixtures: text, multi-line, checkbox, radio, dropdown, list, required, read-only, max length, rotated and cropped pages, XFA, no fields
+- [x] Unit tests: every field type survives save and reopen in pdf.js, `ñ` and `₱`, flattened copy has no fields left
 
 ### Step 2 · Fill forms tool
 - [ ] Fields placed over the page preview (reuse the viewer overlay and page geometry), plus a list of fields for keyboard, screen reader and phone

@@ -1,4 +1,4 @@
-import { PDFDocument, PDFSignature } from 'pdf-lib'
+import { PDFDict, PDFDocument, PDFName, PDFSignature } from 'pdf-lib'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { openPdf, pdfjs } from './pdfjs'
 
@@ -26,7 +26,7 @@ export type PdfSource = {
   /** Features that page tools do not carry over, shown to the user before export. */
   notes: string[]
   /** What the file has, for tools that word their own notes (see markNotes). */
-  features: { signed: boolean; forms: boolean; bookmarks: boolean }
+  features: { signed: boolean; forms: boolean; bookmarks: boolean; /** Has Adobe XFA form data. */ xfa: boolean }
 }
 
 const MESSAGES: Record<LoadErrorCode, string> = {
@@ -75,11 +75,14 @@ export async function loadPdf(file: File, maxBytes = MAX_FILE_MB * 1024 * 1024):
     throw fail('empty')
   }
 
+  // Before getForm(), which deletes XFA data from the parsed copy.
+  const xfa = !!doc.catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict)?.has(PDFName.of('XFA'))
   const fields = doc.getForm().getFields()
   const features = {
     signed: fields.some((f) => f instanceof PDFSignature),
     forms: fields.some((f) => !(f instanceof PDFSignature)),
     bookmarks: !!(await pdf.getOutline())?.length,
+    xfa,
   }
   const notes: string[] = []
   if (features.signed) notes.push('Digitally signed. The new file will not carry the signature.')

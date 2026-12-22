@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { PDFDocument, PDFName, PDFRawStream, PDFSignature } from 'pdf-lib'
+import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFSignature } from 'pdf-lib'
 import { checkUpload } from '../src/lib/signature'
 
 const fixture = (name: string) => readFileSync(new URL(`../fixtures/${name}`, import.meta.url))
@@ -21,6 +21,16 @@ test.describe('fixtures are what they claim to be', () => {
       '595x842@90 crop 0,0,595.28x841.89',
       '595x842@0 crop 50,60,400x500',
     ])
+  })
+
+  test('form fixtures: field types, and XFA with and without ordinary fields', async () => {
+    const form = (await PDFDocument.load(fixture('form.pdf'))).getForm()
+    expect(form.getFields()).toHaveLength(14)
+    for (const [name, count] of [['form-xfa.pdf', 0], ['form-xfa-hybrid.pdf', 1]] as const) {
+      const doc = await PDFDocument.load(fixture(name))
+      expect(doc.catalog.lookup(PDFName.of('AcroForm'), PDFDict).has(PDFName.of('XFA')), name).toBe(true) // before getForm(), which removes it
+      expect(doc.getForm().getFields(), name).toHaveLength(count)
+    }
   })
 
   test('scanned.pdf: each page is one image and no text', async () => {

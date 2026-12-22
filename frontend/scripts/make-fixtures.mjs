@@ -13,6 +13,8 @@
 //                                box offset, and Letter landscape
 //   signed.pdf                   1 page with a filled signature field (synthetic: the field and signature
 //                                dictionary are real PDF structures, the signature bytes are zeros)
+//   form.pdf                     2 pages with every field type (see form-fixtures.mjs)
+//   form-xfa.pdf, -hybrid.pdf    Adobe XFA form data, without and with ordinary fields
 //   signature.png                240 x 80 transparent PNG: blue frame and stroke, red top-left block
 //   signature.jpg                120 x 40 JPEG, same design on white (JPEG has no transparency)
 //   signature-rotated.jpg        the same JPEG with EXIF Orientation 6, as phone cameras write it:
@@ -22,6 +24,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { crc32, deflateSync } from 'node:zlib'
 import { degrees, PDFDocument, PDFHexString, PDFName, PDFString, rgb, StandardFonts } from 'pdf-lib'
+import { formPdf, xfaPdf } from './form-fixtures.mjs'
 
 const OUT = fileURLToPath(new URL('../fixtures/', import.meta.url))
 export const A4 = [595.28, 841.89]
@@ -291,6 +294,9 @@ export default async function makeFixtures() {
     'not-a-pdf.pdf': Buffer.from('These are meeting notes saved as text, not a PDF.\n'),
     'marks-pages.pdf': await marksPages(),
     'signed.pdf': await signed(),
+    'form.pdf': await formPdf(),
+    'form-xfa.pdf': await xfaPdf(false),
+    'form-xfa-hybrid.pdf': await xfaPdf(true),
     'signature.png': signaturePng(),
     'signature.jpg': SIGNATURE_JPG,
     'signature-rotated.jpg': withExifOrientation(SIGNATURE_JPG, 6),

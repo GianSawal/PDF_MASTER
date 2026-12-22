@@ -31,7 +31,7 @@ type TtfSubset = { glyf?: Uint8Array[]; offset: number; _addGlyph?: (gid: number
  * hundreds). Browsers then drop those glyphs. Padding each copied glyph to an even length fixes it.
  * ponytail: patches a fontkit internal (pinned 1.1.1); the marks test decodes every subset glyph, so an upgrade that changes this fails there.
  */
-const subsetSafeFontkit: typeof fontkit = {
+export const subsetSafeFontkit: typeof fontkit = {
   ...fontkit,
   create(bytes: Uint8Array, postscriptName?: string) {
     const font = fontkit.create(bytes, postscriptName)
