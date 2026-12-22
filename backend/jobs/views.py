@@ -27,7 +27,7 @@ class Info(Private):
     """Shown to people before they upload anything."""
 
     def get(self, request):
-        return Response({'kinds': Job.Kind.values, 'max_file_bytes': settings.MAX_FILE_BYTES, 'retention_hours': settings.RETENTION_HOURS, 'worker': services.worker_alive()})
+        return Response({'kinds': services.kinds(), 'max_file_bytes': settings.MAX_FILE_BYTES, 'retention_hours': settings.RETENTION_HOURS, 'worker': services.worker_alive()})
 
 
 class Jobs(Private):
@@ -44,10 +44,12 @@ class Jobs(Private):
         """Needs an Idempotency-Key header. Being a custom header, it also stops other sites from posting here."""
         if int(request.META.get('CONTENT_LENGTH') or 0) > settings.MAX_FILE_BYTES + 100_000:
             raise services.too_large()  # before the body is read
-        data = NewJob(data={'kind': request.data.get('kind'), 'file': request.data.get('file'), 'key': request.headers.get('Idempotency-Key')})
+        fields = {name: request.data[name] for name in ('kind', 'file', 'pages') if name in request.data}
+        data = NewJob(data=fields | {'key': request.headers.get('Idempotency-Key')})
         data.is_valid(raise_exception=True)
+        data = data.validated_data
         token = owner.token_of(request) or owner.new_token()
-        job, created = services.create(owner.owner_id(token), data.validated_data['key'], data.validated_data['kind'], data.validated_data['file'])
+        job, created = services.create(owner.owner_id(token), data['key'], data['kind'], data['file'], data.get('pages', ''))
         response = Response(JobOut(job).data, status=201 if created else 200)
         owner.remember(response, token)
         return response
@@ -70,4 +72,4 @@ class Download(Private):
             file = open(path, 'rb')
         except FileNotFoundError:  # deleted a moment ago
             raise services.gone() from None
-        return FileResponse(file, as_attachment=True, filename=f'{PurePath(job.input_name).stem}_compressed.pdf', content_type='application/pdf')
+        return FileResponse(file, as_attachment=True, filename=f"{PurePath(job.input_name).stem}_{'searchable' if job.kind == Job.Kind.OCR else 'compressed'}.pdf", content_type='application/pdf')

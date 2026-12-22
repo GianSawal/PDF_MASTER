@@ -3,35 +3,10 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
-import { addBytes, addFixtures, download, fixture, inspect } from './helpers'
+import { addBytes, addFixtures, download, fixture, inspect, SERVICE_INFO, service } from './helpers'
 
 const ACTION = 'Compress and download'
-const INFO = { kinds: ['compress', 'shrink'], max_file_bytes: 200 * 1024 * 1024, retention_hours: 24, worker: true }
-const memo = fixture('memo-3-pages.pdf')
-
-type Step = { state: string; message?: string }
-/** A pretend service. `steps`: answers to successive status requests; the last one repeats. Returns the calls made. */
-async function service(page: Page, { info = INFO as object | null, steps = [{ state: 'succeeded' }] as Step[], size = 100_000, refuse = '' } = {}) {
-  const calls: string[] = []
-  const state = { info, steps, calls }
-  const job = (s: Step) => ({ id: 'a1', message: '', input_size: size, output_size: memo.length, ...s })
-  await page.route('**/api/v1/**', async (route) => {
-    const r = route.request()
-    const path = new URL(r.url()).pathname.replace('/api/v1/', '')
-    if (path === 'info/') return state.info ? route.fulfill({ json: state.info }) : route.fulfill({ status: 500, body: 'proxy error' })
-    if (r.method() === 'POST') {
-      calls.push(`POST ${r.headers()['idempotency-key']?.length}`)
-      return refuse ? route.fulfill({ status: 413, json: { error: { code: 'x', message: refuse } } }) : route.fulfill({ status: 201, json: job({ state: 'queued' }) })
-    }
-    if (r.method() === 'DELETE') {
-      calls.push('DELETE')
-      return route.fulfill({ json: job({ state: 'expired' }) })
-    }
-    if (path.endsWith('download/')) return route.fulfill({ body: memo, contentType: 'application/pdf' })
-    return route.fulfill({ json: job(state.steps.length > 1 ? state.steps.shift()! : state.steps[0]) })
-  })
-  return state
-}
+const INFO = SERVICE_INFO
 
 async function open(page: Page, file = 'memo-3-pages.pdf') {
   await page.goto('/compress')

@@ -38,11 +38,18 @@ def clean_name(name):
 # --- For the API ---
 
 
-def create(owner, key, kind, upload):
+def kinds():
+    """What this computer can do: text recognition needs Tesseract."""
+    return [k for k in Job.Kind.values if k != Job.Kind.OCR or settings.TESSERACT]
+
+
+def create(owner, key, kind, upload, pages=''):
     """Returns (job, created). The same key from the same browser gives the same job, never a second one."""
     existing = Job.objects.filter(owner=owner, idempotency_key=key).first()
     if existing:
         return existing, False
+    if kind not in kinds():
+        raise JobError(503, 'not_installed', 'Text recognition is not installed on this computer.')
     if upload.size > settings.MAX_FILE_BYTES:
         raise too_large()
     if b'%PDF-' not in upload.read(1024):
@@ -54,7 +61,7 @@ def create(owner, key, kind, upload):
         raise JobError(503, 'storage_full', 'The server has no room for new files right now. Try again later.')
 
     job = Job(
-        id=uuid.uuid4(), owner=owner, idempotency_key=key, kind=kind, input_name=clean_name(upload.name), input_size=upload.size,
+        id=uuid.uuid4(), owner=owner, idempotency_key=key, kind=kind, pages=pages, input_name=clean_name(upload.name), input_size=upload.size,
         expires_at=timezone.now() + timedelta(hours=settings.RETENTION_HOURS),
     )
     # The file first: a worker may pick up the record as soon as it exists.
@@ -144,10 +151,10 @@ def mine(job):
     return Job.objects.filter(id=job.id, state=S.RUNNING, attempts=job.attempts)
 
 
-def keep_going(job):
+def keep_going(job, progress=None):
     """Heartbeat. False when the job was cancelled or given to another worker."""
     beat()
-    return mine(job).filter(cancel_requested=False).update(heartbeat_at=timezone.now()) == 1
+    return mine(job).filter(cancel_requested=False).update(heartbeat_at=timezone.now(), progress=progress) == 1
 
 
 def finish(job, state, message='', output_size=None):

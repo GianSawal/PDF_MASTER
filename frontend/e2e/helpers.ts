@@ -56,3 +56,31 @@ export async function inspect(bytes: Uint8Array): Promise<PageInfo[]> {
 export const previewToolsAvailable = !process.env.BASE_URL || !!process.env.PREVIEW_TOOLS
 
 export const expectNoUploads = (offending: string[]) => expect(offending, 'requests that could carry document data').toEqual([])
+
+export const SERVICE_INFO = { kinds: ['compress', 'shrink', 'ocr'], max_file_bytes: 200 * 1024 * 1024, retention_hours: 24, worker: true }
+type Step = { state: string; message?: string; progress?: number }
+/** A pretend service. `steps`: answers to successive status requests; the last one repeats. Returns the calls made. */
+export async function service(page: Page, { info = SERVICE_INFO as object | null, steps = [{ state: 'succeeded' }] as Step[], size = 100_000, refuse = '' } = {}) {
+  const memo = fixture('memo-3-pages.pdf')
+  const calls: string[] = []
+  const pages: (string | undefined)[] = []
+  const state = { info, steps, calls, /** The pages asked for in each upload. */ pages }
+  const job = (s: Step) => ({ id: 'a1', message: '', input_size: size, output_size: memo.length, ...s })
+  await page.route('**/api/v1/**', async (route) => {
+    const r = route.request()
+    const path = new URL(r.url()).pathname.replace('/api/v1/', '')
+    if (path === 'info/') return state.info ? route.fulfill({ json: state.info }) : route.fulfill({ status: 500, body: 'proxy error' })
+    if (r.method() === 'POST') {
+      pages.push(/name="pages"\r\n\r\n([^\r]*)/.exec(r.postDataBuffer()?.toString('latin1') ?? '')?.[1])
+      calls.push(`POST ${r.headers()['idempotency-key']?.length}`)
+      return refuse ? route.fulfill({ status: 413, json: { error: { code: 'x', message: refuse } } }) : route.fulfill({ status: 201, json: job({ state: 'queued' }) })
+    }
+    if (r.method() === 'DELETE') {
+      calls.push('DELETE')
+      return route.fulfill({ json: job({ state: 'expired' }) })
+    }
+    if (path.endsWith('download/')) return route.fulfill({ body: memo, contentType: 'application/pdf' })
+    return route.fulfill({ json: job(state.steps.length > 1 ? state.steps.shift()! : state.steps[0]) })
+  })
+  return state
+}

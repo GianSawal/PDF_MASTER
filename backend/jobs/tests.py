@@ -1,21 +1,26 @@
+import contextlib
 import io
 import json
 import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import uuid
 from datetime import timedelta
+from difflib import SequenceMatcher
 from pathlib import Path
-from unittest import mock
+from unittest import mock, skipUnless
 
 import pikepdf
+import pypdfium2
 from django.conf import settings
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import Client, TransactionTestCase, override_settings
 from django.utils import timezone
+from pdfminer.high_level import extract_text
 
 from . import runner, services
 from .models import Job
@@ -45,10 +50,10 @@ class Base(TransactionTestCase):
         self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.addCleanup(change.disable)
 
-    def upload(self, data=None, key=None, client=None, name='Memo ñ.pdf', kind='compress', **headers):
+    def upload(self, data=None, key=None, client=None, name='Memo ñ.pdf', kind='compress', extra={}, **headers):
         file = SimpleUploadedFile(name, pdf() if data is None else data, 'application/pdf')
         headers = {'Idempotency-Key': key or str(uuid.uuid4())} | headers
-        return (client or self.client).post('/api/v1/jobs/', {'kind': kind, 'file': file}, headers=headers)
+        return (client or self.client).post('/api/v1/jobs/', {'kind': kind, 'file': file, **extra}, headers=headers)
 
     def queued(self, **kw):
         return Job.objects.get(id=self.upload(**kw).json()['id'])
@@ -65,7 +70,7 @@ class Base(TransactionTestCase):
 
 class Api(Base):
     def test_info_says_how_long_files_are_kept(self):
-        self.assertEqual(self.client.get('/api/v1/info/').json(), {'kinds': ['compress', 'shrink'], 'max_file_bytes': 200 * 1024 * 1024, 'retention_hours': 24, 'worker': False})
+        self.assertEqual(self.client.get('/api/v1/info/').json(), {'kinds': services.kinds(), 'max_file_bytes': 200 * 1024 * 1024, 'retention_hours': 24, 'worker': False})
         services.beat()
         self.assertTrue(self.client.get('/api/v1/info/').json()['worker'])
 
@@ -192,6 +197,131 @@ def picture_pdf():
     return out.getvalue()
 
 
+def scan_font():
+    import ocrmypdf
+    from PIL import ImageFont
+
+    return ImageFont.truetype(Path(ocrmypdf.__file__).parent / 'data' / 'NotoSans-Regular.ttf', 40)
+
+
+def scan_pdf(*pages):
+    """Pictures of text, like a scanner makes. None: a page with real text. Pages are A4 at 200 DPI."""
+    from PIL import Image, ImageDraw
+
+    font = scan_font()
+    doc = pikepdf.new()
+    for text in pages:
+        page = doc.add_blank_page(page_size=(595, 842))
+        if text is None:
+            page.Resources = pikepdf.Dictionary(Font=pikepdf.Dictionary(F=pikepdf.Dictionary(Type=pikepdf.Name.Font, Subtype=pikepdf.Name.Type1, BaseFont=pikepdf.Name.Helvetica)))
+            page.Contents = doc.make_stream(b'BT /F 12 Tf 72 700 Td (Typed on a computer) Tj ET')
+            continue
+        image = Image.new('L', (1654, 2339), 255)
+        ImageDraw.Draw(image).multiline_text((150, 200), text, 20, font, spacing=20)
+        page.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(I=doc.make_stream(
+            image.tobytes(), Type=pikepdf.Name.XObject, Subtype=pikepdf.Name.Image, Width=1654, Height=2339, ColorSpace=pikepdf.Name.DeviceGray, BitsPerComponent=8)))
+        page.Contents = doc.make_stream(b'q 595 0 0 842 0 0 cm /I Do Q')
+    out = io.BytesIO()
+    doc.save(out)
+    return out.getvalue()
+
+
+ENGLISH = 'The Regional Director approved the request\nof Maria Peña on 15 January 2027.'
+FILIPINO = 'Ipinababatid sa lahat ng kawani ang pulong\nsa lungsod ng Parañaque sa ika-siyam ng umaga.'
+
+
+@skipUnless(settings.TESSERACT, 'Tesseract is not installed')
+class Ocr(Base):
+    def upload(self, data=None, pages=None, kind='ocr', **kw):
+        return super().upload(data, kind=kind, extra={} if pages is None else {'pages': pages}, **kw)
+
+    def ocr(self, *scan, pages=None):
+        self.queued(data=scan_pdf(*scan), pages=pages)
+        return self.work()
+
+    def text(self, job, page):
+        return ' '.join(extract_text(services.output_path(job), page_numbers=[page]).split())
+
+    def test_reads_scans_and_leaves_the_look_alone(self):
+        data = scan_pdf(ENGLISH, None, FILIPINO, '')
+        self.queued(data=data)
+        job = self.work()
+        self.assertEqual((job.state, job.message), (S.SUCCEEDED, 'Text recognized on 2 pages. 1 page already had text and stayed as before. No text was found on 1 page.'))
+        for page, source, name in ((0, ENGLISH, 'Peña'), (2, FILIPINO, 'Parañaque')):  # recognition is never perfect
+            self.assertGreater(SequenceMatcher(None, source.replace('\n', ' '), self.text(job, page), False).ratio(), 0.98)
+            self.assertIn(name, self.text(job, page))
+        self.assertEqual(self.text(job, 1), 'Typed on a computer')
+        with contextlib.closing(pypdfium2.PdfDocument(data)) as a, contextlib.closing(pypdfium2.PdfDocument(services.output_path(job))) as b:
+            for before, after in zip(a, b, strict=True):
+                self.assertEqual(before.render().to_pil().tobytes(), after.render().to_pil().tobytes())
+        self.assertEqual([p.name for p in services.folder(job.id).glob('ocrmypdf*')], [])
+        with contextlib.closing(self.client.get(f'/api/v1/jobs/{job.id}/download/')) as r:
+            self.assertIn('searchable', r['Content-Disposition'])
+
+    def test_text_lands_on_the_words_on_rotated_and_cropped_pages(self):
+        for turn in (0, 90, 180, 270):
+            with pikepdf.open(io.BytesIO(scan_pdf(ENGLISH))) as doc:
+                page = doc.pages[0]
+                # The picture is stored turned, and /Rotate turns it back, as many scanners do.
+                w, h = (595, 842) if turn % 180 == 0 else (842, 595)
+                move = {0: '1 0 0 1 0 0', 90: f'0 1 -1 0 {w} 0', 180: f'-1 0 0 -1 {w} {h}', 270: f'0 -1 1 0 0 {h}'}[turn]
+                page.MediaBox, page.CropBox, page.Rotate = [0, 0, w, h], [10, 20, w - 15, h - 25], turn
+                page.Contents = doc.make_stream(f'q {move} cm 595 0 0 842 0 0 cm /I Do Q'.encode())
+                data = io.BytesIO()
+                doc.save(data)
+            self.queued(data=data.getvalue())
+            job = self.work()
+            self.assertEqual(job.state, S.SUCCEEDED, turn)
+            with contextlib.closing(pypdfium2.PdfDocument(services.output_path(job))) as out:
+                page, text = out[0], out[0].get_textpage()
+                self.assertIn('Regional Director', text.get_text_range())
+                self.assertEqual((page.get_rotation(), page.get_cropbox()), (turn, (10, 20, w - 15, h - 25)))
+                at = text.search('Director').get_next()
+                boxes = [text.get_charbox(i) for i in range(at[0], at[0] + at[1])]
+                left, bottom, right, top = min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
+                # The word in the picture (its text starts at 150, 200), in upright A4 points, then turned like the page
+                before, box = scan_font().getlength('The Regional '), scan_font().getbbox('Director')
+                x0, x1 = ((150 + before + x) * 595 / 1654 for x in (box[0], box[2]))
+                y0, y1 = (842 - (200 + y) * 842 / 2339 for y in (box[3], box[1]))
+                corner = {0: (x0, y0, x1, y1), 90: (w - y1, x0, w - y0, x1), 180: (w - x1, h - y1, w - x0, h - y0), 270: (y0, h - x1, y1, h - x0)}[turn]
+                for got, expected in zip((left, bottom, right, top), corner, strict=True):
+                    self.assertAlmostEqual(got, expected, delta=4, msg=f'{turn}: {(left, bottom, right, top)} instead of {corner}')
+
+    def test_only_the_chosen_pages(self):
+        job = self.ocr(ENGLISH, ENGLISH, ENGLISH, ENGLISH, pages='1-2,4')
+        self.assertEqual(job.message, 'Text recognized on 3 pages.')
+        self.assertEqual([bool(self.text(job, i)) for i in range(4)], [True, True, False, True])
+
+    def test_nothing_to_do_or_wrong_pages(self):
+        for scan, pages, text in [((None, None), None, 'already have text'), ((ENGLISH, None), '2', 'already have text'), (('',), None, 'No readable text'), ((ENGLISH,), '1,3', '“3” is not in this PDF, which has 1 page'), ((ENGLISH, ENGLISH), '2-1', '“2-1”')]:
+            job = self.ocr(*scan, pages=pages)
+            self.assertEqual(job.state, S.FAILED)
+            self.assertIn(text, job.message)
+
+    def test_refused_requests(self):
+        for pages in ('a', '1;2', '1-', ' ', '1-2-3', '9' * 6, ','.join(['1'] * 600)):
+            self.assertError(self.upload(scan_pdf(''), pages=pages), 422, 'invalid')
+        self.assertError(self.upload(pages='1', kind='compress'), 422, 'invalid')
+        with override_settings(TESSERACT=None):
+            self.assertError(self.upload(), 503, 'not_installed')
+            self.assertNotIn('ocr', self.client.get('/api/v1/info/').json()['kinds'])
+
+    def test_progress_and_cancel_while_reading(self):
+        job = self.queued(data=scan_pdf(*[ENGLISH] * 12))
+        worker = threading.Thread(target=lambda: (runner.run(services.claim()), connection.close()))
+        worker.start()
+        url, seen = f'/api/v1/jobs/{job.id}/', set()
+        while worker.is_alive() and not seen:
+            seen |= {self.client.get(url).json()['progress']} - {None}
+            time.sleep(0.1)
+        self.assertTrue(seen and max(seen) < 100)
+        self.client.delete(url)
+        worker.join()
+        job.refresh_from_db()
+        self.assertEqual(job.state, S.CANCELLED)
+        self.assertFalse(services.folder(job.id).exists())
+
+
 class App(Base):
     def setUp(self):
         super().setUp()
@@ -303,11 +433,11 @@ class Worker(Base):
         with mock.patch('jobs.runner.subprocess.Popen', wraps=subprocess.Popen) as popen:
             self.work()
         env = popen.call_args.kwargs['env']
-        self.assertLessEqual(set(env), {'SYSTEMROOT', 'PATH', 'TEMP', 'TMP'})
+        self.assertLessEqual(set(env), {'SYSTEMROOT', 'PATH', 'TEMP', 'TMP', 'USERPROFILE', 'TESSDATA_PREFIX'})
         self.assertNotIn(settings.DATABASES['default']['PASSWORD'], json.dumps(env))
 
     def test_time_and_memory_limits(self):
-        for limit, text in [({'JOB_SECONDS': 0}, 'too long'), ({'JOB_MEMORY_BYTES': 1}, 'memory')]:
+        for limit, text in [({'JOB_SECONDS': {'compress': 0}}, 'too long'), ({'JOB_MEMORY_BYTES': 1}, 'memory')]:
             self.queued()
             with override_settings(**limit):
                 job = self.work()

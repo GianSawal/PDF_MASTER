@@ -256,7 +256,11 @@ Source spec: `PDF_Toolkit_Master_Prompt.md`.
 - Released with Step 5
 
 ### Step 3 · OCR (needs Tesseract)
-- [ ] OCRmyPDF + Tesseract: ranges, English (+ Filipino if tested), skip pages with text
+- [x] OCRmyPDF + Tesseract: page ranges, English and Filipino, pages with text are skipped, progress in percent, cancel
+- [x] Language data: Spanish + English. Tested on Filipino too: it reads ñ (143 of 144), and adding the Filipino data made results slightly worse
+- [x] Pages look identical; text sits on the words on pages rotated 0/90/180/270° with a crop area; forms, bookmarks and page sizes kept
+- [x] Tool `/ocr` "Make scans searchable", E2E in 3 browsers with the real service, a11y, keyboard, phone
+- [ ] Optional: turn sideways pages upright automatically
 
 ### Step 4 · Office to PDF (needs LibreOffice)
 - [ ] Headless LibreOffice: DOCX/XLSX/PPTX; per-job profile; macros + external refs off

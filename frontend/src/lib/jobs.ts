@@ -2,10 +2,11 @@
 const API = '/api/v1/'
 
 export type ServiceInfo = { kinds: string[]; max_file_bytes: number; retention_hours: number; /** A worker is running. */ worker: boolean }
-type Job = { id: string; state: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'expired'; message: string; input_size: number; output_size: number | null }
+export type JobRequest = { kind: string; /** Like 1-3,5; all pages when missing. */ pages?: string; /** What the person sees while it runs. */ doing: string }
+type Job = { id: string; state: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'expired'; message: string; /** Percent, when known. */ progress?: number | null; input_size: number; output_size: number | null }
 
 const STOPPED = 'The local service stopped answering. Check that it is still running, then try again.'
-const NO_WORKER = 'Compressing isn’t ready on this computer. MySQL may not be running. Try again in a moment.'
+const NO_WORKER = 'The local service isn’t ready. MySQL may not be running. Try again in a moment.'
 
 /** Null when the service isn't running. */
 export async function serviceInfo(): Promise<ServiceInfo | null> {
@@ -26,11 +27,12 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
 }
 
 /** XMLHttpRequest, because fetch can't report upload progress. */
-function upload(kind: string, file: File, signal: AbortSignal, progress: (share: number) => void): Promise<Job> {
+function upload({ kind, pages }: JobRequest, file: File, signal: AbortSignal, progress: (share: number) => void): Promise<Job> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     const form = new FormData()
     form.append('kind', kind)
+    if (pages) form.append('pages', pages)
     form.append('file', file)
     xhr.open('POST', `${API}jobs/`)
     xhr.setRequestHeader('Idempotency-Key', crypto.randomUUID())
@@ -50,10 +52,10 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
  * Sends the file, waits, and fetches the result. The service's copies are deleted as soon as the result
  * is here, or when cancelled or failed; if even that fails, they expire after `retention_hours`.
  */
-export async function runJob(kind: string, file: File, signal: AbortSignal, progress: (text: string) => void): Promise<{ data: Blob; before: number; after: number; message: string }> {
+export async function runJob(job: JobRequest, file: File, signal: AbortSignal, progress: (text: string) => void): Promise<{ data: Blob; before: number; after: number; message: string }> {
   signal.throwIfAborted()
   progress('Copying to the local service…')
-  const { id } = await upload(kind, file, signal, (share) => progress(share < 1 ? `Copying to the local service… ${Math.floor(share * 100)}%` : 'Checking the file…'))
+  const { id } = await upload(job, file, signal, (share) => progress(share < 1 ? `Copying to the local service… ${Math.floor(share * 100)}%` : 'Checking the file…'))
   const remove = () => void fetch(`${API}jobs/${id}/`, { method: 'DELETE', keepalive: true }).catch(() => {})
   // Cancelling, or closing the page, also stops the work on the service.
   signal.addEventListener('abort', remove)
@@ -62,16 +64,16 @@ export async function runJob(kind: string, file: File, signal: AbortSignal, prog
     const started = Date.now()
     for (;;) {
       signal.throwIfAborted()
-      const job: Job = await (await request(`jobs/${id}/`, { signal })).json()
-      if (job.state === 'succeeded') {
+      const now: Job = await (await request(`jobs/${id}/`, { signal })).json()
+      if (now.state === 'succeeded') {
         progress('Getting the result…')
         const data = await (await request(`jobs/${id}/download/`, { signal })).blob()
-        return { data, before: job.input_size, after: data.size, message: job.message }
+        return { data, before: now.input_size, after: data.size, message: now.message }
       }
-      if (job.state !== 'queued' && job.state !== 'running') throw new Error(job.message || 'The job was stopped. Try again.')
-      if (job.state === 'queued' && Date.now() - started > 5000 && !(await serviceInfo())?.worker) throw new Error(NO_WORKER)
+      if (now.state !== 'queued' && now.state !== 'running') throw new Error(now.message || 'The job was stopped. Try again.')
+      if (now.state === 'queued' && Date.now() - started > 5000 && !(await serviceInfo())?.worker) throw new Error(NO_WORKER)
       const seconds = Math.floor((Date.now() - started) / 1000)
-      progress(job.state === 'queued' ? 'Waiting for its turn…' : `Compressing…${seconds >= 3 ? ` ${seconds} s` : ''}`)
+      progress(now.state === 'queued' ? 'Waiting for its turn…' : `${job.doing}…${now.progress ? ` ${now.progress}%` : seconds >= 3 ? ` ${seconds} s` : ''}`)
       await wait(500)
     }
   } finally {

@@ -127,6 +127,16 @@ export const TOOLS: Tool[] = [
     Component: lazy(() => import('./pdf-images/PdfImagesTool')),
   },
   {
+    slug: 'ocr',
+    name: 'Make scans searchable',
+    description: 'Recognize the text in a scanned PDF (OCR), so you can search and copy it.',
+    keywords: 'ocr text recognition recognise scanner searchable copy select read extract',
+    group: 'Convert',
+    released: true,
+    icon: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9h8M8 12h8M8 15h5',
+    Component: lazy(() => import('./ocr/OcrTool')),
+  },
+  {
     slug: 'compress',
     name: 'Compress PDF',
     description: 'Make a PDF smaller, with or without lowering picture quality.',

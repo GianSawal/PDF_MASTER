@@ -18,6 +18,7 @@ test('search matches name, description and keywords, all words required', () => 
   expect(searchTools('difference').map((t) => t.slug)).toEqual(['compare'])
   expect(searchTools('footer').map((t) => t.slug)).toEqual(['page-numbers'])
   expect(searchTools('jpg').map((t) => t.slug)).toEqual(['images-to-pdf', 'pdf-to-images'])
+  expect(searchTools('ocr').map((t) => t.slug)).toEqual(['ocr'])
   expect(searchTools('zzz')).toEqual([])
   expect(searchTools('  ').length).toBe(RELEASED_TOOLS.length)
 })

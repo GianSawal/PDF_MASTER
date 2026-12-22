@@ -1,6 +1,6 @@
 # Backend
 
-Runs jobs that a browser can't do well. So far: PDF compression, for the Compress tool. All other tools work without it.
+Runs jobs that a browser can't do well. So far: PDF compression, for the Compress tool, and text recognition, for Make scans searchable. All other tools work without it.
 
 ## Setup (Windows, once)
 
@@ -18,6 +18,14 @@ Make a secret key with `python -c "import secrets; print(secrets.token_urlsafe(5
 ```sql
 CREATE DATABASE pdf_toolkit CHARACTER SET utf8mb4;
 ```
+
+For text recognition, install Tesseract 5 (free, Apache-2.0). The other tools work without it:
+
+```powershell
+winget install --id UB-Mannheim.TesseractOCR -e
+```
+
+If it isn't in `C:\Program Files\Tesseract-OCR`, set `TESSERACT_DIR` in `.env`. The language data is in `tessdata/`, so none needs to be downloaded.
 
 Then double-click **Start PDF Toolkit.cmd** in the main folder. It runs `start.py`, which:
 
@@ -43,9 +51,9 @@ If MySQL is off, it keeps trying, and the other tools work meanwhile. If port 83
 | Request | What it does |
 | --- | --- |
 | `GET /api/v1/info/` | Job kinds, size limit, how long files are kept, and whether a worker is running |
-| `POST /api/v1/jobs/` | Uploads `file` with `kind=compress` (lossless) or `kind=shrink` (colour and grey pictures become 150 DPI JPEGs). Needs an `Idempotency-Key` header (16–64 letters, digits or hyphens); repeating a key returns the same job |
+| `POST /api/v1/jobs/` | Uploads `file` with `kind=compress` (lossless) or `kind=shrink` (colour and grey pictures become 150 DPI JPEGs), or `kind=ocr` (makes scanned pages searchable; optional `pages`, like `1-3,5`). Needs an `Idempotency-Key` header (16–64 letters, digits or hyphens); repeating a key returns the same job |
 | `GET /api/v1/jobs/` | This browser's latest 50 jobs |
-| `GET /api/v1/jobs/<id>/` | State and sizes |
+| `GET /api/v1/jobs/<id>/` | State, sizes, and progress in percent for text recognition |
 | `GET /api/v1/jobs/<id>/download/` | The result |
 | `DELETE /api/v1/jobs/<id>/` | Cancels the job, or deletes its files if it has ended |
 
@@ -57,8 +65,10 @@ Errors look like `{"error": {"code": "too_large", "message": "..."}}`.
   earlier with `DELETE`. **The worker must be running for expired files to be deleted.** Downloads stop at expiry either way.
 - File names are erased together with the files. Logs contain job IDs, never file names. Records are deleted after 30 days.
 - There are no accounts. A job belongs to the browser that uploaded it, through a private cookie.
-- PDFs are opened only in a separate process, which gets no passwords and is stopped after 5 minutes or above 1.5 GB of memory.
+- PDFs are opened only in a separate process, which gets no passwords and is stopped after 5 minutes (1 hour for text recognition) or above 1.5 GB of memory.
+  Its temporary files, including recognized text, stay in the job's folder and are deleted with it.
 - **Not yet suitable for the open internet or shared office use.** The processing step is not fully sandboxed: on Windows it runs as the same user,
   with network access. Use a MySQL user limited to `pdf_toolkit` rather than `root`.
 
-mysqlclient is licensed under GPL-2.0-or-later. waitress is ZPL-2.1. The other packages are BSD-3-Clause or MPL-2.0.
+mysqlclient is licensed under GPL-2.0-or-later. waitress is ZPL-2.1. OCRmyPDF is MPL-2.0 and installs
+fpdf2 and img2pdf (LGPL-3.0). The other packages listed in `requirements.txt` are BSD-3-Clause or MPL-2.0.

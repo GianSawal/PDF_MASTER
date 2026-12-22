@@ -38,20 +38,30 @@ def memory(process):
         return 0
 
 
+def progress(folder):
+    try:
+        return int((folder / 'progress').read_text())
+    except (OSError, ValueError):  # not known yet, or being written right now
+        return None
+
+
 def run(job):
     result = services.folder(job.id) / f'result-{job.attempts}.json'
     output = services.output_path(job)
-    # Only what Python needs to start: no database password or secret key.
-    env = {k: os.environ[k] for k in ('SYSTEMROOT', 'PATH', 'TEMP', 'TMP') if k in os.environ}
-    args = [sys.executable, '-I', str(Path(__file__).with_name('processors.py')), job.kind, str(services.input_path(job)), str(output), str(result)]
+    folder = services.folder(job.id)
+    # Only what Python and Tesseract need: no database password or secret key. Temporary files go in the job's folder, so they are deleted with it.
+    env = {k: os.environ[k] for k in ('SYSTEMROOT', 'PATH') if k in os.environ} | dict.fromkeys(('TEMP', 'TMP', 'USERPROFILE'), str(folder)) | {'TESSDATA_PREFIX': str(settings.TESSDATA_DIR)}
+    if settings.TESSERACT:
+        env['PATH'] = f"{Path(settings.TESSERACT).parent}{os.pathsep}{env.get('PATH', '')}"
+    args = [sys.executable, '-I', str(Path(__file__).with_name('processors.py')), job.kind, str(services.input_path(job)), str(output), str(result), job.pages]
     # ponytail: limits are checked every 0.2 s, so a job can briefly pass them; run the worker in a container for hard limits and no network.
-    process = subprocess.Popen(args, cwd=services.folder(job.id), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    process = subprocess.Popen(args, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     started = beat = time.monotonic()
     try:
         while process.poll() is None:
             time.sleep(0.2)
             now = time.monotonic()
-            if now - started > settings.JOB_SECONDS:
+            if now - started > settings.JOB_SECONDS[job.kind]:
                 stop(process)
                 return services.finish(job, Job.State.FAILED, 'This file took too long to process.')
             if memory(process) > settings.JOB_MEMORY_BYTES:
@@ -59,7 +69,7 @@ def run(job):
                 return services.finish(job, Job.State.FAILED, 'This file needs more memory than the server allows.')
             if now - beat > 1:
                 beat = now
-                if not services.keep_going(job):
+                if not services.keep_going(job, progress(folder)):
                     stop(process)
                     return services.finish(job, Job.State.CANCELLED)
         if process.returncode != 0:
@@ -69,7 +79,9 @@ def run(job):
         if outcome['ok']:
             services.finish(job, Job.State.SUCCEEDED, outcome['message'], output.stat().st_size)
         else:
-            services.finish(job, Job.State.FAILED, outcome['message'])
+            if 'error' in outcome:
+                log.error('Job %s: %s', job.id, outcome['error'])
+            services.finish(job, Job.State.FAILED, outcome['message'] or FAILED)
     except Exception:
         log.exception('Job %s: worker error', job.id)
         services.finish(job, Job.State.FAILED, FAILED)

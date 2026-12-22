@@ -127,9 +127,9 @@ def main():
     from django.conf import settings
 
     logging.getLogger('waitress.queue').setLevel(logging.ERROR)  # a browser opening many files at once is normal
-    # Browsers hold about 6 connections per tab. At the default limit of 100, new pages hang; Windows allows at most 512.
+    # Browsers hold about 6 connections per tab. At the limit new pages hang, so idle ones are closed soon; Windows allows at most 512.
     server = waitress.create_server(
-        application, sockets=[sock], threads=8, connection_limit=400, ident=None, max_request_body_size=settings.MAX_FILE_BYTES + 1024**2,
+        application, sockets=[sock], threads=8, connection_limit=400, channel_timeout=15, cleanup_interval=5, ident=None, max_request_body_size=settings.MAX_FILE_BYTES + 1024**2,
     )
     closing = threading.Event()
     worker = threading.Thread(target=run_worker, args=[closing])

@@ -15,13 +15,16 @@ class Job(models.Model):
     class Kind(models.TextChoices):
         COMPRESS = 'compress'  # lossless
         SHRINK = 'shrink'  # lower picture quality
+        OCR = 'ocr'  # makes scanned pages searchable
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.CharField(max_length=64)  # SHA-256 of the browser's cookie
     idempotency_key = models.CharField(max_length=64)
     kind = models.CharField(max_length=20, choices=Kind)
+    pages = models.CharField(max_length=1000, blank=True)  # OCR only: 1-3,5; empty for all
     state = models.CharField(max_length=10, choices=State, default=State.QUEUED)
     cancel_requested = models.BooleanField(default=False)
+    progress = models.PositiveSmallIntegerField(null=True)  # percent, when known
     attempts = models.PositiveSmallIntegerField(default=0)
     input_name = models.CharField(max_length=150)  # blanked when the files are deleted
     input_size = models.PositiveBigIntegerField()
